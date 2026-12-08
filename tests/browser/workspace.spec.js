@@ -3,8 +3,7 @@ test('desktop · register, reconcile, inspect evidence, approve, reopen and esca
   const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+new URL(r.url()).pathname);});
   await page.goto('/');await expect(page.getByRole('heading',{name:'Reconcile invoices with precision.'})).toBeVisible();
   await page.screenshot({path:'test-results/workspace-desktop.png',fullPage:true});
-  await page.getByRole('button',{name:'Quantity mismatch'}).click();
-  await page.getByRole('button',{name:'Run investigation'}).click();
+  await page.getByRole('button',{name:'Check invoice',exact:true}).click();
   await page.getByRole('button',{name:'New to InvoiceGuard? Create an account'}).click();
   await page.getByLabel('Email address').fill('browser-'+Date.now()+'@example.test');await page.getByLabel('Password').fill('fixture-password');
   await page.getByRole('button',{name:'Create account',exact:true}).click();
@@ -19,12 +18,17 @@ test('desktop · register, reconcile, inspect evidence, approve, reopen and esca
   await expect(page.getByRole('heading',{name:'Approved'})).toBeVisible();
   await page.locator('nav').getByText('History').click();await page.locator('.historyrow').first().click();
   await expect(page.getByText('Checked the synthetic receipt.',{exact:false})).toBeVisible();
-  await page.locator('nav').getByText('Workspace').click();await page.getByRole('button',{name:'Missing delivery'}).click();await page.getByRole('button',{name:'Run investigation'}).click();
+  await page.locator('nav').getByText('Workspace').click();await page.getByRole('button',{name:'Open live workspace'}).click();await page.getByRole('button',{name:'Missing delivery'}).click();await page.getByRole('button',{name:'Run investigation'}).click();
   await expect(page.getByText('Needs clarification',{exact:true})).toBeVisible({timeout:30000});
   await expect(page.getByRole('button',{name:'Approve',exact:true})).toHaveCount(0);expect(errors).toEqual([]);
 });
 test('mobile · navigation, CSV template and library controls fit the viewport',async({page})=>{
   await page.setViewportSize({width:390,height:844});await page.goto('/');
+  await page.getByRole('button',{name:'Scanlines',exact:true}).click();
+  await expect(page.locator('body')).toHaveClass(/texture-mode-scanlines/);
+  await page.getByRole('button',{name:'Match Bars'}).click();
+  await expect(page.locator('#panelBars')).toBeVisible();
+  await page.getByRole('button',{name:'Open live workspace'}).click();
   await page.getByText('CSV template and limits').click();
   const downloadPromise=page.waitForEvent('download');await page.getByRole('link',{name:'Download template'}).click();
   expect((await downloadPromise).suggestedFilename()).toBe('template.csv');

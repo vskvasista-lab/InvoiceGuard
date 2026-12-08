@@ -1,24 +1,695 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="en" class="dark">
 <head>
-  <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=device-width,initial-scale=1"/>
-  <meta name="theme-color" content="#05080d"/>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>InvoiceGuard — Redesigned Reconciliation Studio</title>
+
+<style>html[data-loading] body{visibility:hidden}</style>
+  <script>if(location.protocol!=='file:')document.documentElement.dataset.loading='true';</script>
   <link rel="icon" href="/favicon.svg"/>
-  <title>InvoiceGuard · Investigation workspace</title>
 </head>
-<body>
-  <section id="local-launch" hidden style="max-width:40rem;margin:12vh auto;padding:2rem;font:16px/1.6 system-ui;color:#f1f5f9;background:#0d1521;border:1px solid #334155;border-radius:16px">
-    <h1>Open InvoiceGuard</h1>
-    <p>The workspace runs through the local development server.</p>
-    <p><a href="http://localhost:5173/" style="color:#bef264">Open the investigation workspace</a></p>
-    <p>If the server is stopped, run <code>npm run dev</code> from the InvoiceGuard project folder.</p>
-  </section>
-  <script>if (location.protocol === 'file:') {
-      document.body.style.background = '#05080d';
-      document.getElementById('local-launch').hidden = false;
-    }</script>
-  <div id="root"></div>
-  <script type="module" src="/src/main.jsx"></script>
-</body>
-</html>
+<body id="pageShell" class="texture-mode-mesh min-h-screen selection:bg-lime-400/25 selection:text-lime-200">
+  <div id="fileLaunch" hidden><a href="http://localhost:5173/">Open the running InvoiceGuard workspace</a></div><script>if(location.protocol==='file:'){document.getElementById('fileLaunch').hidden=false;document.write('<style>body>*:not(#fileLaunch){display:none!important}#fileLaunch{padding:3rem}</style>');}</script>
+  <!-- Subtle Grain Overlay -->
+  <div id="grainOverlay" class="grain-layer" aria-hidden="true"></div>
+
+  <!-- Ambient Lime & Slate Glows -->
+  <div class="pointer-events-none fixed -top-32 left-1/4 h-[26rem] w-[26rem] rounded-full bg-lime-500/10 blur-[135px] animate-pulseAura" aria-hidden="true"></div>
+  <div class="pointer-events-none fixed bottom-0 right-1/5 h-96 w-96 rounded-full bg-emerald-500/10 blur-[140px] animate-pulseAura" style="animation-delay: 2s;" aria-hidden="true"></div>
+
+  <!-- Mobile Top Header -->
+  <header class="sticky top-0 z-30 flex items-center justify-between border-b border-slate-800/80 bg-[#070b12]/90 px-4 py-3.5 backdrop-blur-xl lg:hidden">
+    <div class="flex items-center gap-2.5">
+      <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-lime-400/15 ring-1 ring-lime-400/40">
+        <svg class="h-5 w-5 text-lime-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          <path d="m9 12 2 2 4-4" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </div>
+      <span class="text-base font-bold tracking-tight text-white">InvoiceGuard</span>
+    </div>
+    <button id="mobileNavBtn" type="button" aria-label="Toggle navigation" class="rounded-xl border border-slate-700/70 bg-slate-900/85 p-2 text-slate-200 transition hover:border-lime-400/50">
+      <svg id="navOpenSvg" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+      </svg>
+      <svg id="navCloseSvg" class="hidden h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+      </svg>
+    </button>
+  </header>
+
+  <!-- Mobile Backdrop -->
+  <div id="mobileOverlay" class="fixed inset-0 z-30 hidden bg-black/75 backdrop-blur-sm lg:hidden"></div>
+
+  <!-- Main Workspace Layout -->
+  <div class="relative z-10 mx-auto flex min-h-screen max-w-[1560px]">
+    <!-- Left Navigation Rail -->
+    <aside id="navSidebar" class="fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col justify-between border-r border-slate-800/80 bg-[#070b12]/95 px-4 py-6 backdrop-blur-xl transition-transform duration-300 lg:static lg:translate-x-0">
+      <div>
+        <!-- Brand -->
+        <div class="mb-8 flex items-center gap-3 px-2">
+          <div class="relative flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-lime-400/25 to-emerald-500/15 ring-1 ring-lime-400/45">
+            <svg class="h-5 w-5 text-lime-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              <path d="m9 12 2 2 4-4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span class="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-lime-400 ring-2 ring-[#070b12]"></span>
+          </div>
+          <div>
+            <div class="text-base font-bold tracking-tight text-white">InvoiceGuard</div>
+            <div class="font-mono text-[10px] uppercase tracking-widest text-lime-400/85">Studio v3.0</div>
+          </div>
+        </div>
+
+        <!-- Menu Items -->
+        <nav class="space-y-1.5" aria-label="Workspace Navigation">
+          <button data-section="reconcile" type="button" class="side-link flex w-full items-center gap-3 rounded-xl border border-lime-400/30 bg-lime-400/12 px-3.5 py-2.5 text-left text-sm font-semibold text-white transition">
+            <svg class="h-4 w-4 text-lime-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span>Check invoices</span>
+            <span class="ml-auto rounded-full bg-lime-400/20 px-2 py-0.5 font-mono text-[10px] text-lime-300">ACTIVE</span>
+          </button>
+
+          <button data-section="history" type="button" class="side-link flex w-full items-center gap-3 rounded-xl border border-transparent px-3.5 py-2.5 text-left text-sm font-medium text-slate-400 transition hover:bg-slate-800/50 hover:text-slate-100">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span>Past checks</span>
+            <span class="ml-auto font-mono text-xs text-slate-500">14</span>
+          </button>
+
+          <button data-section="docs" type="button" class="side-link flex w-full items-center gap-3 rounded-xl border border-transparent px-3.5 py-2.5 text-left text-sm font-medium text-slate-400 transition hover:bg-slate-800/50 hover:text-slate-100">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+            </svg>
+            <span>Documents</span>
+          </button>
+
+          <button data-section="help" type="button" class="side-link flex w-full items-center gap-3 rounded-xl border border-transparent px-3.5 py-2.5 text-left text-sm font-medium text-slate-400 transition hover:bg-slate-800/50 hover:text-slate-100">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span>Help</span>
+          </button>
+        </nav>
+
+        <!-- Summary KPI Strip -->
+        <div class="mt-7 grid grid-cols-2 gap-2.5 rounded-2xl border border-slate-800/90 bg-slate-900/60 p-3.5">
+          <div>
+            <div class="font-mono text-[10px] uppercase text-slate-400">Open Delta</div>
+            <div class="mt-0.5 font-mono text-sm font-bold text-amber-300">₹10,000</div>
+          </div>
+          <div>
+            <div class="font-mono text-[10px] uppercase text-slate-400">Match Rate</div>
+            <div class="mt-0.5 font-mono text-sm font-bold text-lime-300">88.4%</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- User Footer -->
+      <div class="border-t border-slate-800/80 pt-4">
+        <div class="flex items-center justify-between rounded-xl bg-slate-900/60 px-3 py-2.5">
+          <div class="flex items-center gap-2.5">
+            <div class="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-tr from-lime-400 to-emerald-400 text-xs font-extrabold text-slate-950">
+              V
+            </div>
+            <div>
+              <div class="text-xs font-semibold text-white">Vasista</div>
+              <div class="text-[11px] text-slate-400">Finance Ops · HYD</div>
+            </div>
+          </div>
+          <span class="rounded bg-lime-400/15 px-1.5 py-0.5 font-mono text-[10px] text-lime-300">PRO</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 space-y-6 px-4 py-6 sm:px-7 lg:px-10 lg:py-8">
+      <!-- Top Header & Texture Controls -->
+      <div class="flex flex-col justify-between gap-4 border-b border-slate-800/70 pb-6 md:flex-row md:items-end">
+        <div>
+          <div class="mb-2 inline-flex items-center gap-2 rounded-full border border-lime-400/25 bg-lime-400/10 px-3 py-1 font-mono text-[11px] text-lime-300">
+            <span class="h-1.5 w-1.5 rounded-full bg-lime-400"></span>
+            <span>3-Way Invoice Reconciliation · Synthetic example</span>
+          </div>
+          <h1 class="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+            Reconcile invoices with precision.
+          </h1>
+          <p class="mt-1.5 text-sm text-slate-400 sm:text-base">
+            Upload an invoice, verify PO &amp; GRN quantities, and resolve unit variances in one workspace.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <!-- Backside Texture Style & Play/Pause -->
+          <div class="inline-flex items-center rounded-xl border border-slate-700/80 bg-slate-900/85 p-1 text-xs" role="group" aria-label="Background texture mode">
+            <button data-mode="mesh" type="button" class="bg-mode-btn rounded-lg bg-lime-400/20 px-2.5 py-1.5 font-semibold text-lime-300 transition">Mesh</button>
+            <button data-mode="scanlines" type="button" class="bg-mode-btn rounded-lg px-2.5 py-1.5 font-medium text-slate-400 transition hover:text-slate-200">Scanlines</button>
+            <button data-mode="crosshatch" type="button" class="bg-mode-btn rounded-lg px-2.5 py-1.5 font-medium text-slate-400 transition hover:text-slate-200">Hatch</button>
+            <button id="pauseTextureBtn" type="button" title="Pause or resume texture" class="ml-1 rounded-lg border border-slate-700/70 bg-slate-950/80 px-2 py-1.5 font-mono text-[11px] text-lime-300 transition hover:border-lime-400/50">
+              II
+            </button>
+          </div>
+
+          <button id="cycleWorkspaceBtn" type="button" class="inline-flex items-center gap-2 rounded-xl border border-slate-700/80 bg-slate-900/85 px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-lime-400/50 hover:text-white">
+            <svg class="h-4 w-4 text-lime-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5" />
+            </svg>
+            <span id="workspaceNameText">Open live workspace</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- STEP 1: UPLOAD & CONFIGURE CHECK -->
+      <section class="studio-card rounded-2xl p-5 sm:p-6" aria-labelledby="step1-title">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-3">
+            <span class="flex h-6 w-6 items-center justify-center rounded-full bg-lime-400 font-mono text-xs font-bold text-slate-950">1</span>
+            <h2 id="step1-title" class="font-mono text-xs font-semibold uppercase tracking-widest text-slate-300">
+              Upload &amp; configure check
+            </h2>
+          </div>
+          <span id="fileSizeBadge" class="font-mono text-xs text-slate-400">Sample invoice · INR</span>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-end">
+          <!-- Clean Dropzone -->
+          <div id="invoiceDropzone" class="upload-dropzone lg:col-span-5 flex items-center justify-between gap-3 rounded-2xl p-4">
+            <div class="flex items-center gap-3.5">
+              <div class="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-slate-700/80 bg-slate-900 text-slate-200">
+                <svg class="h-6 w-6 text-slate-300" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                <span id="invoiceExtBadge" class="absolute -bottom-1.5 rounded bg-lime-400 px-1.5 font-mono text-[9px] font-extrabold text-slate-950">CSV</span>
+              </div>
+              <div>
+                <div id="invoiceFileTitle" class="font-mono text-sm font-semibold text-white">INV-1042.csv</div>
+                <div class="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-lime-400">
+                  <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span>Ready to check</span>
+                </div>
+              </div>
+            </div>
+
+            <input id="invoiceFileInput" type="file" accept=".csv,text/csv" class="hidden" />
+            <button id="selectFileBtn" type="button" class="rounded-xl border border-slate-700/80 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-lime-400/50 hover:text-lime-300">
+              Change file
+            </button>
+          </div>
+
+          <!-- Goal Input -->
+          <div class="lg:col-span-4">
+            <label for="goalField" class="mb-1.5 block text-xs font-medium text-slate-400">Check goal</label>
+            <input
+              id="goalField"
+              type="text"
+              value="Check quantities, prices and duplicates"
+              class="w-full rounded-xl border border-slate-700/80 bg-slate-950/80 px-3.5 py-3 text-sm text-white outline-none transition focus:border-lime-400/70 focus:ring-2 focus:ring-lime-400/20"
+            />
+          </div>
+
+          <!-- Run Check CTA -->
+          <div class="lg:col-span-3">
+            <button id="startCheckBtn" type="button" class="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-lime-400 to-lime-300 px-5 py-3.5 text-sm font-bold text-slate-950 shadow-lg shadow-lime-400/20 transition hover:brightness-105 active:scale-[0.98]">
+              <span class="pointer-events-none absolute inset-y-0 left-0 w-1/2 -skew-x-12 bg-white/35 opacity-0 transition-opacity duration-300 group-hover:opacity-100 animate-beamSweep"></span>
+              <span id="startCheckText" class="relative z-10">Check invoice</span>
+              <svg class="relative z-10 h-4 w-4 transition-transform group-hover:translate-x-1" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-3.5 text-xs text-slate-400">
+          <div>
+            Matching against purchase orders and delivery records ·
+            <button id="openGrnShortcut" type="button" class="font-medium text-slate-200 underline decoration-slate-500 underline-offset-4 hover:text-lime-300">
+              View records
+            </button>
+          </div>
+          <div class="font-mono text-[11px] text-slate-500">Tolerance: ±0 units · Currency: INR (₹)</div>
+        </div>
+      </section>
+
+      <p class="text-xs text-slate-400">The panels below show a synthetic example. Check invoice opens your actual investigation and saved tool trace.</p>
+      <!-- STEP 2: 3-STAGE VERIFICATION PIPELINE -->
+      <section class="studio-card rounded-2xl p-5 sm:p-6" aria-labelledby="step2-title">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-3">
+            <span class="flex h-6 w-6 items-center justify-center rounded-full bg-lime-400 font-mono text-xs font-bold text-slate-950">2</span>
+            <h2 id="step2-title" class="font-mono text-xs font-semibold uppercase tracking-widest text-slate-300">
+              See your checks
+            </h2>
+          </div>
+          <button id="replayCheckBtn" type="button" class="rounded-lg border border-slate-700/80 bg-slate-900/80 px-2.5 py-1 font-mono text-[11px] text-slate-300 transition hover:border-lime-400/50 hover:text-lime-300">
+            Re-run checks
+          </button>
+        </div>
+
+        <div class="flex flex-col items-stretch gap-3 md:flex-row md:items-center md:gap-2">
+          <!-- STAGE 01 -->
+          <div class="pipeline-stage is-complete flex-1 rounded-2xl border border-slate-800/90 bg-slate-950/65 p-4 transition">
+            <div class="flex items-center justify-between">
+              <span class="rounded-md bg-lime-400/15 px-2 py-0.5 font-mono text-[10px] font-bold text-lime-300">STAGE 01</span>
+              <span class="stage-timing font-mono text-[11px] text-lime-300/90">0.4s · Done</span>
+            </div>
+            <div class="mt-2.5 flex items-end justify-between gap-2">
+              <div>
+                <div class="text-sm font-bold text-white">Read invoice</div>
+                <div class="stage-subtext text-xs text-slate-400">Intake agent · 1 line item parsed</div>
+              </div>
+              <svg class="stage-spark-svg h-8 w-20 shrink-0 overflow-visible" viewBox="0 0 80 30" aria-hidden="true">
+                <defs>
+                  <linearGradient id="sparkGrad1" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#a3e635" stop-opacity="0.35" />
+                    <stop offset="100%" stop-color="#a3e635" stop-opacity="0" />
+                  </linearGradient>
+                </defs>
+                <path d="M2 24 L18 19 L34 21 L50 11 L66 13 L78 5 L78 28 L2 28 Z" fill="url(#sparkGrad1)" />
+                <path class="stage-spark-line" d="M2 24 L18 19 L34 21 L50 11 L66 13 L78 5" fill="none" stroke="#a3e635" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                <circle cx="78" cy="5" r="2.6" fill="#a3e635" />
+              </svg>
+            </div>
+            <div class="stage-progress-track">
+              <div class="stage-progress-fill bg-gradient-to-r from-lime-400 to-emerald-300" style="transform: scaleX(1);"></div>
+            </div>
+          </div>
+
+          <!-- FLOW ARROW 1 -> 2 -->
+          <div id="stageArrow1" class="stage-connector flex items-center justify-center py-0.5 md:px-1" aria-hidden="true">
+            <svg class="hidden h-7 w-10 md:block" viewBox="0 0 40 24" fill="none">
+              <line class="stage-connector-line" x1="2" y1="12" x2="31" y2="12" stroke="rgba(163, 230, 53, 0.55)" stroke-width="2" stroke-linecap="round" />
+              <path class="stage-connector-head" d="M26 6L34 12L26 18" stroke="#a3e635" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <svg class="h-7 w-7 md:hidden" viewBox="0 0 24 28" fill="none">
+              <line class="stage-connector-line" x1="12" y1="2" x2="12" y2="21" stroke="rgba(163, 230, 53, 0.55)" stroke-width="2" stroke-linecap="round" />
+              <path d="M7 17L12 23L17 17" stroke="#a3e635" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+
+          <!-- STAGE 02 -->
+          <div class="pipeline-stage is-complete flex-1 rounded-2xl border border-slate-800/90 bg-slate-950/65 p-4 transition">
+            <div class="flex items-center justify-between">
+              <span class="rounded-md bg-amber-400/15 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">STAGE 02</span>
+              <span class="stage-timing font-mono text-[11px] text-amber-300/90">0.7s · Delta</span>
+            </div>
+            <div class="mt-2.5 flex items-end justify-between gap-2">
+              <div>
+                <div class="text-sm font-bold text-white">Compare records</div>
+                <div class="stage-subtext text-xs text-amber-300/90">Investigation agent · Delta -20 units</div>
+              </div>
+              <svg class="stage-spark-svg h-8 w-20 shrink-0 overflow-visible" style="animation-delay: 0.7s;" viewBox="0 0 80 30" aria-hidden="true">
+                <defs>
+                  <linearGradient id="sparkGrad2" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.35" />
+                    <stop offset="100%" stop-color="#fbbf24" stop-opacity="0" />
+                  </linearGradient>
+                </defs>
+                <path d="M2 10 L18 11 L34 9 L50 22 L66 19 L78 21 L78 28 L2 28 Z" fill="url(#sparkGrad2)" />
+                <path class="stage-spark-line" d="M2 10 L18 11 L34 9 L50 22 L66 19 L78 21" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                <circle cx="50" cy="22" r="2.6" fill="#fbbf24" />
+              </svg>
+            </div>
+            <div class="stage-progress-track">
+              <div class="stage-progress-fill bg-gradient-to-r from-amber-400 to-lime-300" style="transform: scaleX(0.8);"></div>
+            </div>
+          </div>
+
+          <!-- FLOW ARROW 2 -> 3 -->
+          <div id="stageArrow2" class="stage-connector flex items-center justify-center py-0.5 md:px-1" aria-hidden="true">
+            <svg class="hidden h-7 w-10 md:block" viewBox="0 0 40 24" fill="none">
+              <line class="stage-connector-line" x1="2" y1="12" x2="31" y2="12" stroke="rgba(163, 230, 53, 0.55)" stroke-width="2" stroke-linecap="round" />
+              <path class="stage-connector-head" d="M26 6L34 12L26 18" stroke="#a3e635" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <svg class="h-7 w-7 md:hidden" viewBox="0 0 24 28" fill="none">
+              <line class="stage-connector-line" x1="12" y1="2" x2="12" y2="21" stroke="rgba(163, 230, 53, 0.55)" stroke-width="2" stroke-linecap="round" />
+              <path d="M7 17L12 23L17 17" stroke="#a3e635" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+
+          <!-- STAGE 03 -->
+          <div class="pipeline-stage is-complete flex-1 rounded-2xl border border-slate-800/90 bg-slate-950/65 p-4 transition">
+            <div class="flex items-center justify-between">
+              <span class="rounded-md bg-lime-400/15 px-2 py-0.5 font-mono text-[10px] font-bold text-lime-300">STAGE 03</span>
+              <span class="stage-timing font-mono text-[11px] text-lime-300/90">0.3s · Verified</span>
+            </div>
+            <div class="mt-2.5 flex items-end justify-between gap-2">
+              <div>
+                <div class="text-sm font-bold text-white">Verify result</div>
+                <div class="stage-subtext text-xs text-slate-300">Verification agent · 99.4% confidence</div>
+              </div>
+              <svg class="stage-spark-svg h-8 w-20 shrink-0 overflow-visible" style="animation-delay: 1.4s;" viewBox="0 0 80 30" aria-hidden="true">
+                <defs>
+                  <linearGradient id="sparkGrad3" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#a3e635" stop-opacity="0.38" />
+                    <stop offset="100%" stop-color="#a3e635" stop-opacity="0" />
+                  </linearGradient>
+                </defs>
+                <path d="M2 22 L18 18 L34 14 L50 9 L66 6 L78 4 L78 28 L2 28 Z" fill="url(#sparkGrad3)" />
+                <path class="stage-spark-line" d="M2 22 L18 18 L34 14 L50 9 L66 6 L78 4" fill="none" stroke="#a3e635" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                <circle cx="78" cy="4" r="2.8" fill="#a3e635" />
+              </svg>
+            </div>
+            <div class="stage-progress-track">
+              <div class="stage-progress-fill bg-gradient-to-r from-lime-400 to-lime-200" style="transform: scaleX(0.994);"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-3.5 text-xs">
+          <div id="pipelineStatusLine" class="flex items-center gap-2 font-medium text-slate-200">
+            <span class="flex h-4 w-4 items-center justify-center rounded-full bg-lime-400 text-slate-950">
+              <svg class="h-2.5 w-2.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+              </svg>
+            </span>
+            <span>Example · 3 completed checks</span>
+          </div>
+          <button id="jumpToAuditBtn" type="button" class="font-medium text-slate-300 transition hover:text-lime-300">
+            See activity →
+          </button>
+        </div>
+      </section>
+
+      <!-- STEP 3: DISCREPANCY REVIEW & SIDE-BY-SIDE RECORDS -->
+      <div class="grid grid-cols-1 gap-6 xl:grid-cols-12">
+        <!-- Review Card -->
+        <section class="studio-card flex flex-col justify-between rounded-2xl p-5 sm:p-6 xl:col-span-7" aria-labelledby="step3-title">
+          <div>
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <span class="flex h-6 w-6 items-center justify-center rounded-full bg-lime-400 font-mono text-xs font-bold text-slate-950">3</span>
+                <h2 id="step3-title" class="font-mono text-xs font-semibold uppercase tracking-widest text-slate-300">
+                  Review the result
+                </h2>
+              </div>
+              <span id="reviewBadge" class="inline-flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/12 px-3 py-1 text-xs font-semibold text-amber-300">
+                <span class="h-1.5 w-1.5 rounded-full bg-amber-400"></span>
+                <span id="reviewBadgeText">Needs your review</span>
+              </span>
+            </div>
+
+            <h3 class="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+              20 units need clarification.
+            </h3>
+            <p class="mt-1.5 text-sm text-slate-400">
+              The invoice bills <span class="font-semibold text-slate-200">100 units</span>. Your delivery record confirms <span class="font-semibold text-slate-200">80</span>.
+            </p>
+
+            <div class="mt-5 inline-flex flex-wrap items-center gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5">
+              <span class="font-mono text-base font-bold text-amber-300 sm:text-lg">₹10,000 to review</span>
+              <span class="h-4 w-px bg-amber-500/30"></span>
+              <span class="font-mono text-xs text-amber-200/80 sm:text-sm">(100 − 80) × ₹500</span>
+            </div>
+
+            <div class="mt-4 flex items-center gap-2 text-sm text-slate-300">
+              <span>→ Confirm whether the remaining 20 units arrived.</span>
+            </div>
+          </div>
+
+          <div class="mt-6 border-t border-slate-800/80 pt-4">
+            <div class="flex flex-wrap items-center gap-3">
+              <button id="flagBtn" type="button" class="inline-flex items-center gap-2 rounded-xl bg-lime-400 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-lime-300 active:scale-[0.98]">
+                <span>Flag for follow-up</span>
+              </button>
+              <button id="acceptBtn" type="button" class="inline-flex items-center gap-2 rounded-xl border border-slate-700/80 bg-slate-900/85 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:border-slate-500 hover:text-white active:scale-[0.98]">
+                <span>Accept difference</span>
+              </button>
+              <span id="reviewStatusNote" class="text-xs text-slate-400">Example result. Record decisions in a verified live investigation.</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Side-by-Side Records -->
+        <section id="recordsSideCard" class="studio-card records-hover-card flex flex-col justify-between rounded-2xl p-5 sm:p-6 xl:col-span-5" aria-labelledby="records-title">
+          <div>
+            <div class="mb-4 flex items-center justify-between">
+              <h2 id="records-title" class="text-base font-bold text-white">The records, side by side</h2>
+              <span class="rounded-md bg-slate-800/80 px-2 py-0.5 font-mono text-[11px] text-slate-400">DELTA: -20</span>
+            </div>
+
+            <div class="space-y-3.5 rounded-2xl border border-slate-800/80 bg-slate-950/65 p-4">
+              <div>
+                <div class="mb-1.5 flex justify-between text-xs">
+                  <span class="text-slate-300">Billed</span>
+                  <span id="valBilled" class="font-mono font-bold text-lime-300">100</span>
+                </div>
+                <div class="h-6 w-full overflow-hidden rounded-lg bg-slate-900 p-0.5">
+                  <div id="barBilled" class="record-bar-fill h-full rounded-md bg-gradient-to-r from-lime-400 to-lime-300" style="width: 100%;"></div>
+                </div>
+              </div>
+
+              <div>
+                <div class="mb-1.5 flex justify-between text-xs">
+                  <span class="text-slate-300">Received</span>
+                  <span id="valReceived" class="font-mono font-bold text-slate-300">80</span>
+                </div>
+                <div class="h-6 w-full overflow-hidden rounded-lg bg-slate-900 p-0.5">
+                  <div id="barReceived" class="record-bar-fill h-full rounded-md bg-gradient-to-r from-slate-400 to-slate-300" style="width: 80%;"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-4 space-y-2.5">
+              <button data-doc-key="inv" type="button" class="doc-inspector-btn flex w-full items-center justify-between rounded-xl border border-lime-400/50 bg-slate-900/85 px-4 py-3 text-left text-sm font-medium text-white transition hover:border-lime-400">
+                <span>Invoice · <span class="font-mono">INV-1042</span></span>
+                <span class="text-slate-400">›</span>
+              </button>
+              <button data-doc-key="po" type="button" class="doc-inspector-btn flex w-full items-center justify-between rounded-xl border border-slate-800/90 bg-slate-950/65 px-4 py-3 text-left text-sm font-medium text-slate-200 transition hover:border-slate-600">
+                <span>Order · <span class="font-mono">PO-208</span></span>
+                <span class="text-slate-500">›</span>
+              </button>
+              <button data-doc-key="grn" type="button" class="doc-inspector-btn flex w-full items-center justify-between rounded-xl border border-slate-800/90 bg-slate-950/65 px-4 py-3 text-left text-sm font-medium text-slate-200 transition hover:border-slate-600">
+                <span>Delivery · <span class="font-mono">GRN-087</span></span>
+                <span class="text-slate-500">›</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- CLEAN BATCH GRAPH & INTERACTIVE POLL (NO TEXTURE OVERLAYS ON GRAPH) -->
+      <div class="grid grid-cols-1 gap-6 xl:grid-cols-12">
+        <!-- Clean Batch Graph Card -->
+        <section class="studio-card rounded-2xl p-5 sm:p-6 xl:col-span-7" aria-labelledby="analytics-title">
+          <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <span class="inline-block rounded-full border border-lime-400/25 bg-lime-400/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-lime-300">
+                Batch Analytics
+              </span>
+              <h2 id="analytics-title" class="mt-1.5 text-base font-bold text-white sm:text-lg">
+                Batch Variance &amp; Match Accuracy
+              </h2>
+            </div>
+
+            <div class="inline-flex rounded-xl border border-slate-700/80 bg-slate-950/85 p-1 text-xs">
+              <button id="tabWave" type="button" class="rounded-lg bg-lime-400/20 px-3 py-1 font-semibold text-lime-300 transition">Variance Wave</button>
+              <button id="tabBars" type="button" class="rounded-lg px-3 py-1 font-medium text-slate-400 transition hover:text-slate-200">Match Bars</button>
+            </div>
+          </div>
+
+          <!-- Wave Chart -->
+          <div id="panelWave" class="rounded-2xl border border-slate-800/90 bg-slate-950/80 p-4">
+            <div class="mb-2 flex items-center justify-between text-xs">
+              <span class="font-mono text-[11px] text-slate-400">Variance Stream · #1037–#1042</span>
+              <span id="chartReadout" class="rounded-md border border-lime-400/30 bg-lime-400/10 px-2 py-0.5 font-mono text-[11px] text-lime-300">INV-1042: ₹10,000 (-20u)</span>
+            </div>
+
+            <svg viewBox="0 0 560 185" class="h-48 w-full overflow-visible">
+              <defs>
+                <linearGradient id="cleanLimeFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#a3e635" stop-opacity="0.32" />
+                  <stop offset="100%" stop-color="#a3e635" stop-opacity="0" />
+                </linearGradient>
+              </defs>
+
+              <line x1="36" y1="25" x2="540" y2="25" stroke="rgba(148,163,184,0.12)" stroke-dasharray="4 4" />
+              <line x1="36" y1="75" x2="540" y2="75" stroke="rgba(148,163,184,0.12)" stroke-dasharray="4 4" />
+              <line x1="36" y1="125" x2="540" y2="125" stroke="rgba(148,163,184,0.12)" stroke-dasharray="4 4" />
+
+              <text x="0" y="29" fill="#64748b" font-size="10" font-family="JetBrains Mono">₹15k</text>
+              <text x="0" y="79" fill="#64748b" font-size="10" font-family="JetBrains Mono">₹10k</text>
+              <text x="0" y="129" fill="#64748b" font-size="10" font-family="JetBrains Mono">₹5k</text>
+
+              <path id="varianceWaveArea" d="M 55 125 C 100 112, 115 104, 145 108 C 185 114, 200 124, 235 118 C 275 110, 290 56, 325 65 C 365 75, 380 96, 415 92 C 450 88, 470 72, 495 75 L 495 145 L 55 145 Z" fill="url(#cleanLimeFill)" />
+              <path id="varianceWaveLine" class="variance-wave-stroke" d="M 55 125 C 100 112, 115 104, 145 108 C 185 114, 200 124, 235 118 C 275 110, 290 56, 325 65 C 365 75, 380 96, 415 92 C 450 88, 470 72, 495 75" fill="none" stroke="#a3e635" stroke-width="2.75" stroke-linecap="round" />
+              <path id="varianceWavePulse" class="variance-wave-pulse" d="M 55 125 C 100 112, 115 104, 145 108 C 185 114, 200 124, 235 118 C 275 110, 290 56, 325 65 C 365 75, 380 96, 415 92 C 450 88, 470 72, 495 75" fill="none" stroke="#ecfccb" stroke-width="3.2" stroke-linecap="round" opacity="0.85" />
+
+              <g class="wave-pt cursor-pointer" data-info="INV-1037: ₹4,000 (0u short)">
+                <circle id="waveNode0" cx="55" cy="125" r="5.5" fill="#080d15" stroke="#a3e635" stroke-width="2.5" />
+              </g>
+              <g class="wave-pt cursor-pointer" data-info="INV-1038: ₹6,500 (-13u)">
+                <circle id="waveNode1" cx="145" cy="108" r="5.5" fill="#080d15" stroke="#a3e635" stroke-width="2.5" />
+              </g>
+              <g class="wave-pt cursor-pointer" data-info="INV-1039: ₹5,200 (-10u)">
+                <circle id="waveNode2" cx="235" cy="118" r="5.5" fill="#080d15" stroke="#a3e635" stroke-width="2.5" />
+              </g>
+              <g class="wave-pt cursor-pointer" data-info="INV-1040: ₹13,500 (-27u)">
+                <circle id="waveNode3" cx="325" cy="65" r="5.5" fill="#080d15" stroke="#fbbf24" stroke-width="2.5" />
+              </g>
+              <g class="wave-pt cursor-pointer" data-info="INV-1041: ₹8,500 (-17u)">
+                <circle id="waveNode4" cx="415" cy="92" r="5.5" fill="#080d15" stroke="#a3e635" stroke-width="2.5" />
+              </g>
+              <g class="wave-pt cursor-pointer" data-info="INV-1042: ₹10,000 (-20u)">
+                <circle id="waveNode5" cx="495" cy="75" r="6.5" fill="#a3e635" stroke="#080d15" stroke-width="2" />
+              </g>
+
+              <text x="38" y="166" fill="#94a3b8" font-size="10" font-family="JetBrains Mono">#1037</text>
+              <text x="128" y="166" fill="#94a3b8" font-size="10" font-family="JetBrains Mono">#1038</text>
+              <text x="218" y="166" fill="#94a3b8" font-size="10" font-family="JetBrains Mono">#1039</text>
+              <text x="308" y="166" fill="#94a3b8" font-size="10" font-family="JetBrains Mono">#1040</text>
+              <text x="398" y="166" fill="#94a3b8" font-size="10" font-family="JetBrains Mono">#1041</text>
+              <text x="478" y="166" fill="#a3e635" font-weight="bold" font-size="10" font-family="JetBrains Mono">#1042</text>
+            </svg>
+          </div>
+
+          <!-- Bars Chart -->
+          <div id="panelBars" class="hidden rounded-2xl border border-slate-800/90 bg-slate-950/80 p-4">
+            <div class="mb-3 flex items-center justify-between text-xs">
+              <span class="font-mono text-[11px] text-slate-400">Batch Match Ratio</span>
+              <span class="font-mono text-[11px] text-lime-300">Hover or click a bar</span>
+            </div>
+            <div class="grid h-44 grid-cols-6 items-end gap-3 pt-4">
+              <button type="button" data-bar-msg="#1037: 96% matched (₹4,000 delta)" class="bar-col flex h-full flex-col items-center justify-end gap-1.5">
+                <div class="h-[85%] w-full rounded-xl border border-lime-400/40 bg-lime-400/20 transition hover:brightness-125"></div>
+                <span class="font-mono text-[10px] text-slate-400">#1037</span>
+              </button>
+              <button type="button" data-bar-msg="#1038: 87% matched (₹6,500 delta)" class="bar-col flex h-full flex-col items-center justify-end gap-1.5">
+                <div class="h-[78%] w-full rounded-xl border border-lime-400/40 bg-lime-400/20 transition hover:brightness-125"></div>
+                <span class="font-mono text-[10px] text-slate-400">#1038</span>
+              </button>
+              <button type="button" data-bar-msg="#1039: 90% matched (₹5,200 delta)" class="bar-col flex h-full flex-col items-center justify-end gap-1.5">
+                <div class="h-[90%] w-full rounded-xl border border-lime-400/40 bg-lime-400/20 transition hover:brightness-125"></div>
+                <span class="font-mono text-[10px] text-slate-400">#1039</span>
+              </button>
+              <button type="button" data-bar-msg="#1040: 73% matched (₹13,500 delta)" class="bar-col flex h-full flex-col items-center justify-end gap-1.5">
+                <div class="h-[62%] w-full rounded-xl border border-amber-400/45 bg-amber-400/25 transition hover:brightness-125"></div>
+                <span class="font-mono text-[10px] text-amber-300">#1040</span>
+              </button>
+              <button type="button" data-bar-msg="#1041: 83% matched (₹8,500 delta)" class="bar-col flex h-full flex-col items-center justify-end gap-1.5">
+                <div class="h-[83%] w-full rounded-xl border border-lime-400/40 bg-lime-400/20 transition hover:brightness-125"></div>
+                <span class="font-mono text-[10px] text-slate-400">#1041</span>
+              </button>
+              <button type="button" data-bar-msg="#1042: 80/100 received (₹10,000 review)" class="bar-col flex h-full flex-col items-center justify-end gap-1.5">
+                <div class="h-[80%] w-full rounded-xl border border-amber-300/55 bg-amber-400/30 transition hover:brightness-125"></div>
+                <span class="font-mono text-[10px] font-bold text-lime-300">#1042</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Poll Card with Hover Light-Up & Float -->
+        <section id="opsPollCard" class="studio-card poll-hover-card relative flex flex-col justify-between overflow-hidden rounded-2xl p-5 sm:p-6 xl:col-span-5" aria-labelledby="poll-title">
+          <div class="poll-light-wash" aria-hidden="true"></div>
+          <div class="relative z-10">
+            <div class="mb-3 flex items-center justify-between">
+              <span class="rounded-full border border-lime-400/30 bg-lime-400/12 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-lime-300">
+                Ops Poll
+              </span>
+              <span id="voteCountLabel" class="font-mono text-xs text-slate-400">24 votes</span>
+            </div>
+
+            <h2 id="poll-title" class="text-base font-bold leading-snug text-white sm:text-lg">
+              How should we handle the 20-unit shortage on INV-1042?
+            </h2>
+            <p class="mt-1 text-xs text-slate-400">Vote to update live consensus across Finance &amp; Warehouse.</p>
+
+            <div class="mt-4 space-y-2.5">
+              <button data-vote-idx="0" type="button" class="poll-choice-btn relative w-full overflow-hidden rounded-xl border border-slate-800/90 bg-slate-950/75 p-3 text-left">
+                <div class="choice-bar pointer-events-none absolute inset-y-0 left-0 bg-lime-400/20 transition-all duration-500" style="width: 54%;"></div>
+                <div class="relative z-10 flex items-center justify-between text-xs sm:text-sm">
+                  <span class="font-medium text-white">Hold ₹10,000 &amp; verify Bay 04</span>
+                  <span class="choice-pct font-mono font-bold text-lime-300">54%</span>
+                </div>
+              </button>
+
+              <button data-vote-idx="1" type="button" class="poll-choice-btn relative w-full overflow-hidden rounded-xl border border-slate-800/90 bg-slate-950/75 p-3 text-left">
+                <div class="choice-bar pointer-events-none absolute inset-y-0 left-0 bg-amber-400/20 transition-all duration-500" style="width: 29%;"></div>
+                <div class="relative z-10 flex items-center justify-between text-xs sm:text-sm">
+                  <span class="font-medium text-slate-200">Request credit note from vendor</span>
+                  <span class="choice-pct font-mono font-bold text-amber-300">29%</span>
+                </div>
+              </button>
+
+              <button data-vote-idx="2" type="button" class="poll-choice-btn relative w-full overflow-hidden rounded-xl border border-slate-800/90 bg-slate-950/75 p-3 text-left">
+                <div class="choice-bar pointer-events-none absolute inset-y-0 left-0 bg-slate-500/25 transition-all duration-500" style="width: 17%;"></div>
+                <div class="relative z-10 flex items-center justify-between text-xs sm:text-sm">
+                  <span class="font-medium text-slate-200">Approve partial payment (₹40,000)</span>
+                  <span class="choice-pct font-mono font-bold text-slate-300">17%</span>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <div class="relative z-10 mt-4 flex items-center justify-between border-t border-slate-800/80 pt-3 text-[11px] text-slate-400">
+            <span id="voteHintText">Click an option to cast your vote</span>
+            <button id="resetVotesBtn" type="button" class="font-mono underline underline-offset-4 hover:text-lime-300">Reset</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- AUDIT DRAWER -->
+      <section class="studio-card overflow-hidden rounded-2xl" aria-labelledby="audit-title">
+        <button id="auditToggleBtn" type="button" aria-expanded="false" class="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-white/[0.02] sm:px-6">
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span id="audit-title" class="text-sm font-bold text-white sm:text-base">How was this checked?</span>
+            <span class="hidden text-slate-600 sm:inline">|</span>
+            <span class="text-xs text-slate-400 sm:text-sm">View the plan, agent activity and tool results</span>
+          </div>
+          <svg id="auditArrowSvg" class="h-5 w-5 text-slate-400 transition-transform duration-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </button>
+
+        <div id="auditDrawer" class="drawer-grid">
+          <div class="drawer-inner">
+            <div class="grid grid-cols-1 gap-4 border-t border-slate-800/80 bg-slate-950/75 p-5 sm:p-6 lg:grid-cols-3">
+              <div class="rounded-xl border border-slate-800/90 bg-slate-900/55 p-4 text-xs text-slate-300">
+                <div class="mb-2 font-mono text-[11px] font-semibold uppercase text-lime-400">01 · Execution Plan</div>
+                <p>Parsed INV-1042.csv line items, compared against PO-208 and GRN-087, and flagged the 20-unit shortfall for review.</p>
+              </div>
+              <div class="rounded-xl border border-slate-800/90 bg-slate-900/55 p-4 font-mono text-[11px] text-slate-300">
+                <div class="mb-2 font-semibold uppercase text-slate-300">02 · Agent Log</div>
+                <div>IntakeAgent → 100 billed</div>
+                <div>InvestigateAgent → 80 received</div>
+                <div>VerifyAgent → ₹10,000 variance</div>
+              </div>
+              <pre class="overflow-x-auto rounded-xl border border-slate-800/90 bg-slate-950/90 p-4 font-mono text-[11px] text-slate-300">{
+  "invoice_id": "INV-1042",
+  "billed_qty": 100,
+  "received_qty": 80,
+  "variance_inr": 10000
+}</pre>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Document Inspector Modal -->
+  <div id="docModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div class="studio-card w-full max-w-md rounded-2xl p-6 text-slate-100">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3.5">
+        <div>
+          <span id="docModalTag" class="rounded bg-lime-400/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-lime-300">RECORD</span>
+          <h3 id="docModalTitle" class="mt-1 text-lg font-bold text-white">Invoice · INV-1042</h3>
+        </div>
+        <button id="closeDocModal" type="button" aria-label="Close" class="rounded-lg border border-slate-700/80 bg-slate-900 p-1.5 text-slate-400 hover:text-white">✕</button>
+      </div>
+      <div id="docModalContent" class="mt-4 font-mono text-xs text-slate-300"></div>
+      <div class="mt-5 flex justify-end">
+        <button id="doneDocModal" type="button" class="rounded-xl bg-lime-400 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-lime-300">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div id="toastStack" class="pointer-events-none fixed bottom-5 right-5 z-50 flex flex-col gap-2"></div>
+
+  <script type="module" src="/src/entry.js"></script>
+</body></html>
