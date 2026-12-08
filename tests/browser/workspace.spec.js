@@ -8,7 +8,9 @@ test('desktop · register, reconcile, inspect evidence, approve, reopen and esca
   await page.getByRole('button',{name:'New to InvoiceGuard? Create an account'}).click();
   await page.getByLabel('Email address').fill('browser-'+Date.now()+'@example.test');await page.getByLabel('Password').fill('fixture-password');
   await page.getByRole('button',{name:'Create account',exact:true}).click();
-  await page.getByLabel('Invoice to check').selectOption('INV-102');
+  await expect(page.getByText('Download sample invoices')).toHaveCount(0);
+  await expect(page.locator('#uploadedInvoice')).toBeHidden();
+  await page.locator('#invoiceFileInput').setInputFiles('frontend/public/examples/quantity.csv');
   await page.getByRole('button',{name:'Check invoice',exact:true}).click();
   await expect(page.locator('#pipelineStatusLine')).toContainText('awaiting review',{timeout:30000});
   await expect(page).toHaveURL(/\/$/);

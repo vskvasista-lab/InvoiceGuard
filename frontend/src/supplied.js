@@ -84,7 +84,8 @@ import {api,post,samples} from './core.jsx';
       function applyUploadedFile(file) {
         if (!file || running) return;
         selectionChanged();
-        choose.value='';
+        choose.hidden=true;
+        choose.replaceChildren();
         choose.disabled=false;
         selectedFile=null;
         sessionStorage.removeItem('ig.invoice');
@@ -216,7 +217,7 @@ import {api,post,samples} from './core.jsx';
         if(!sessionStorage.getItem('ig.token')) {
           signIn.hidden=false;status.textContent='Sign in to start an investigation.';signIn.focus();return;
         }
-        if((!selectedFile || selectionReady) && !choose.value){status.textContent='Choose an invoice or upload a CSV.';choose.focus();return;}
+        if((!selectedFile || selectionReady) && !choose.value){status.textContent=choose.hidden?'Upload an invoice CSV to start.':'Choose an invoice from the uploaded CSV.';(choose.hidden?byId('selectFileBtn'):choose).focus();return;}
         running=true;choose.disabled=true;
         const button=document.getElementById('startCheckText');
         button.textContent='Checking…';
@@ -233,7 +234,8 @@ import {api,post,samples} from './core.jsx';
               // Downloadable sample CSVs reference the seeded order and delivery records.
               await post('/samples');
               const upload=await post('/uploads',{csv:await selectedFile.text()});
-              for(const id of upload.ids)addInvoiceOption(id);
+              choose.replaceChildren(...upload.ids.map(id=>new Option(id,id)));
+              choose.hidden=upload.ids.length<2;
               choose.value=upload.ids.length===1?upload.ids[0]:'';
               selectionReady=true;
               if(upload.ids.length>1){status.textContent='Choose an uploaded invoice and click Check invoice.';setText('reviewHeadline','Choose an invoice');choose.focus();return;}
@@ -473,17 +475,10 @@ import {api,post,samples} from './core.jsx';
         setText('startCheckText','Check invoice');
       }
       const saved=sessionStorage.getItem('ig.invoice');
-      choose.replaceChildren(...samples.map(sample=>new Option(sample.id+' · '+sample.title,sample.id)));
-      if(saved && !samples.some(sample=>sample.id===saved))choose.add(new Option(saved,saved));
-      choose.value=saved || '';
-      choose.prepend(new Option('Select an invoice',''));
-      choose.value=saved || '';
-      function addInvoiceOption(id){
-        if(!Array.from(choose.options).some(option=>option.value===id))choose.add(new Option(id,id));
-      }
+      if(saved)choose.add(new Option(saved,saved));
       function displaySelection(){
         selectionChanged();
-        setText('invoiceFileTitle',choose.value || 'Choose a CSV or invoice');
+        setText('invoiceFileTitle',choose.value || 'Choose an invoice CSV');
         setText('fileSizeBadge',selectedFile?selectedFile.name:samples.some(sample=>sample.id===choose.value)?'Sample invoice · INR':'Workspace · INR');
         if(choose.value)sessionStorage.setItem('ig.invoice',choose.value);
         else sessionStorage.removeItem('ig.invoice');
@@ -493,10 +488,5 @@ import {api,post,samples} from './core.jsx';
         displaySelection();
       });
       displaySelection();
-      if(sessionStorage.getItem('ig.token')){
-        api('/invoices').then(rows=>{
-          for(const row of rows)addInvoiceOption(row.id);
-        }).catch(error=>notify(error.message,'amber'));
-      }
     })();
   
