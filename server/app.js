@@ -1,5 +1,5 @@
 import express from 'express';
-import { googleAccount, verifyGoogle } from './google.js';
+import { confirmPasswordAccount, googleAccount, verifyGoogle } from './google.js';
 import cors from 'cors';
 import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
@@ -35,9 +35,14 @@ export function createApp({store,provider,secret,origins,googleClientId=null,tru
   const session = user=>({token:jwt.sign({sub:user.id},secret,{algorithm:'HS256',expiresIn:'8h',issuer:'invoiceguard',audience:'workspace'}),email:user.email});
   app.post('/api/auth/google',async(req,res)=>{
     if(!googleClientId) throw new PublicError(503,'Google sign-in needs a configured web client ID.');
-    const {credential}=z.strictObject({credential:z.string().min(1).max(16384)}).parse(req.body);
+    const {credential,password,receipt}=z.strictObject({credential:z.string().min(1).max(16384),
+      password:authFields.shape.password.optional(),receipt:z.string().max(2048).optional()}).parse(req.body);
     const identity=await verifyGoogle(credential,googleClientId);
-    res.json(session(await googleAccount(store,identity)));
+    try{return res.json(session(await googleAccount(store,identity)));}
+    catch(e){if(e.status!==409)throw e;}
+    const linked=await confirmPasswordAccount(store,identity,{password,receipt},secret);
+    if(linked.confirmationEmail)return res.status(409).json({code:'confirm_password',email:linked.confirmationEmail,error:'Confirm your InvoiceGuard password to continue with Google.'});
+    res.json({...session(linked.user),receipt:linked.receipt});
   });
   app.post('/api/auth/register',async(req,res)=>{
     const {email,password}=authFields.parse(req.body);

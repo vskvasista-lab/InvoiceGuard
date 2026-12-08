@@ -1,8 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {generateKeyPair,SignJWT} from 'jose';
-import {googleAccount,verifyGoogle} from '../server/google.js';
+import {confirmPasswordAccount,googleAccount,verifyGoogle} from '../server/google.js';
+import bcrypt from 'bcryptjs';
+import {randomUUID} from 'node:crypto';
 import {PublicError} from '../server/domain.js';
+
+test('existing workspace requires its password before remembering a verified Google subject',async()=>{
+  const user={id:randomUUID(),email:'reader@example.test',password_hash:await bcrypt.hash('test-password',4)};
+  const store={userByEmail:async email=>email===user.email?user:null};
+  const identity={sub:'111',email:user.email};
+  const confirm=(fields,who=identity)=>confirmPasswordAccount(store,who,fields,'fixture-secret');
+  assert.deepEqual(await confirm({}),{confirmationEmail:user.email});
+  await assert.rejects(confirm({password:'wrong-password'}),{status:401});
+  const {receipt,user:linked}=await confirm({password:'test-password'});
+  assert.equal(linked.id,user.id);
+  assert.equal((await confirm({receipt})).user.id,user.id);
+  assert.deepEqual(await confirm({receipt},{...identity,sub:'222'}),{confirmationEmail:user.email});
+  assert.deepEqual(await confirm({receipt:'invalid'}),{confirmationEmail:user.email});
+});
 
 test('Google credentials must be signed, current, verified and issued for this client',async()=>{
   const {publicKey,privateKey}=await generateKeyPair('RS256');

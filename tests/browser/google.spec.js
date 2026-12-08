@@ -19,11 +19,20 @@ for(const path of ['/login','/signup']){
       `
     }));
     await page.route('**/api/auth/google',async route=>{
-      expect(route.request().postDataJSON()).toEqual({credential:'fixture-credential'});
+      const fields=route.request().postDataJSON();
+      if(path==='/login' && !fields.password){
+        return route.fulfill({status:409,json:{code:'confirm_password',email:'reader@example.test',error:'Confirm password'}});
+      }
+      expect(fields).toEqual(path==='/login'?{credential:'fixture-credential',password:'fixture-password'}:{credential:'fixture-credential'});
       await route.fulfill({json:{token:'fixture-session',email:'reader@example.test'}});
     });
     await page.goto(path);
     await page.getByRole('button',{name:path==='/signup'?'Sign up with Google':'Sign in with Google',exact:true}).click();
+    if(path==='/login'){
+      await expect(page.getByRole('heading',{name:'Confirm your account'})).toBeVisible();
+      await page.getByLabel('InvoiceGuard password').fill('fixture-password');
+      await page.getByRole('button',{name:'Continue with Google'}).click();
+    }
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole('heading',{name:'Reconcile invoices with precision.'})).toBeVisible();
     expect(await page.evaluate(()=>sessionStorage.getItem('ig.email'))).toBe('reader@example.test');

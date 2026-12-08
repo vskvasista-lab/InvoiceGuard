@@ -12,7 +12,7 @@ export async function api(path,options={}) {
   const body=await response.json();
   if(!response.ok) {
     if(response.status===401 && token) window.dispatchEvent(new Event('ig:expired'));
-    throw new Error(body.error || 'Request failed ('+response.status+').');
+    throw Object.assign(new Error(body.error || 'Request failed ('+response.status+').'),{code:body.code,email:body.email});
   }
   return body;
 }

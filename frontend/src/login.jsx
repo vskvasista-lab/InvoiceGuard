@@ -21,18 +21,28 @@ export default function Login({onSession,health,healthError}){
   const location=useLocation(),navigate=useNavigate();
   const register=location.pathname==='/signup';
   const [error,setError]=useState(''),[busy,setBusy]=useState(false);
+  const [confirmation,setConfirmation]=useState(null);
   const host=useRef(null),pending=useRef(false),callback=useRef(null);
   async function authenticate(endpoint,fields){
     if(pending.current)return;
     pending.current=true;setBusy(true);setError('');
     try{
       const session=await post('/auth/'+endpoint,fields);
+      if(session.receipt){try{localStorage.setItem('ig.googleReceipt',session.receipt);}catch{/* Browser storage is optional. */}}
       onSession(session);
       navigate(location.state?.from || (new URLSearchParams(location.search).get('next')==='investigate'?'/investigate':'/'),{replace:true});
-    }catch(e){setError(e.message);}
+    }catch(e){
+      if(endpoint==='google' && e.code==='confirm_password'){
+        setConfirmation({email:e.email,credential:fields.credential});
+      }else setError(e.message);
+    }
     finally{pending.current=false;setBusy(false);}
   }
-  callback.current=({credential})=>authenticate('google',{credential});
+  callback.current=({credential})=>{
+    let receipt;
+    try{receipt=localStorage.getItem('ig.googleReceipt') || undefined;}catch{/* Storage unavailable. */}
+    authenticate('google',{credential,receipt});
+  };
   const clientId=health?.googleClientId;
   useEffect(()=>{
     let active=true;
@@ -43,11 +53,23 @@ export default function Login({onSession,health,healthError}){
       id.renderButton(element,{theme:'outline',size:'large',shape:'rectangular',text:register?'signup_with':'signin_with',width:Math.min(350,element.clientWidth)});
     }).catch(e=>{if(active)setError(e.message);});
     return ()=>{active=false;element?.replaceChildren();};
-  },[clientId,register]);
+  },[clientId,register,confirmation]);
   function switchPage(){
     setError('');
     navigate((register?'/login':'/signup')+location.search,{state:location.state});
   }
+  if(confirmation)return <section className="auth panel" aria-busy={busy}>
+    <div className="brandmark"><ShieldCheck/></div>
+    <h1>Confirm your account</h1>
+    <p>Google verified {confirmation.email}. Enter your existing InvoiceGuard password to open your workspace and remember Google sign-in on this browser for 30 days.</p>
+    <form onSubmit={e=>{e.preventDefault();authenticate('google',{credential:confirmation.credential,password:new FormData(e.currentTarget).get('password')});}}>
+      <label htmlFor="confirm-password">InvoiceGuard password</label>
+      <input autoFocus id="confirm-password" name="password" type="password" autoComplete="current-password" required maxLength={72}/>
+      <button className="primary" disabled={busy}>Continue with Google <ArrowRight size={16}/></button>
+    </form>
+    <button className="textlink" disabled={busy} onClick={()=>{setConfirmation(null);setError('');}}>Back to sign in</button>
+    <Notice message={error}/>
+  </section>;
   return <section className="auth panel" aria-busy={busy}>
     <div className="brandmark"><ShieldCheck/></div>
     <h1>{register?'Create an account':'Sign in'}</h1>
