@@ -104,3 +104,9 @@ npm run test:live
 ```
 
 The first two test suites use local fixtures and can run without OpenAI or Supabase credentials. Browser tests use installed Chrome on Windows or Playwright Chromium elsewhere. Set `CHROME_PATH` for another local Chrome installation or run `npx playwright install chromium`. `test:database` creates a synthetic test owner in configured Supabase and executes the production database/calculation tools. `test:live` creates another isolated owner, makes billable OpenAI calls, and checks approval, history and missing-evidence escalation end to end. Test owners and their synthetic records remain in the dedicated project. See [verification results](TESTING.md) for what actually ran.
+
+## Google account access
+
+Open `/login` or `/signup`. In Google Auth Platform, configure the audience and create an OAuth client of type **Web application**. Add the exact frontend origins under **Authorized JavaScript origins**, including `http://localhost:5173` for local use and the Vercel origin for production. Add test users if the Google app is in testing mode. Set the resulting public client ID as `GOOGLE_CLIENT_ID` in `server/.env` or the Render environment, then restart the backend. This integration uses the Google Identity Services popup and needs only the web client ID.
+
+The first successful Google sign-in creates an InvoiceGuard owner. Later sign-ins reuse that owner by Google's verified subject identifier. Existing password accounts with the same email continue using password sign-in. The API verifies Google signatures, issuer, intended audience, expiration and verified email before issuing the normal InvoiceGuard session.

@@ -77,7 +77,7 @@
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
             <span>Past checks</span>
-            <span class="ml-auto font-mono text-xs text-slate-500">14</span>
+            
           </button>
 
           <button data-section="docs" type="button" class="side-link flex w-full items-center gap-3 rounded-xl border border-transparent px-3.5 py-2.5 text-left text-sm font-medium text-slate-400 transition hover:bg-slate-800/50 hover:text-slate-100">
@@ -98,31 +98,16 @@
         <!-- Summary KPI Strip -->
         <div class="mt-7 grid grid-cols-2 gap-2.5 rounded-2xl border border-slate-800/90 bg-slate-900/60 p-3.5">
           <div>
-            <div class="font-mono text-[10px] uppercase text-slate-400">Open Delta</div>
-            <div class="mt-0.5 font-mono text-sm font-bold text-amber-300">₹10,000</div>
+            <div class="font-mono text-[10px] uppercase text-slate-400">Amount to review</div>
+            <div id="heroExposureVal" class="mt-0.5 font-mono text-sm font-bold text-amber-300">—</div>
           </div>
           <div>
-            <div class="font-mono text-[10px] uppercase text-slate-400">Match Rate</div>
-            <div class="mt-0.5 font-mono text-sm font-bold text-lime-300">88.4%</div>
+            <div class="font-mono text-[10px] uppercase text-slate-400">Received / billed</div>
+            <div id="receiptRatio" class="mt-0.5 font-mono text-sm font-bold text-lime-300">—</div>
           </div>
         </div>
       </div>
 
-      <!-- User Footer -->
-      <div class="border-t border-slate-800/80 pt-4">
-        <div class="flex items-center justify-between rounded-xl bg-slate-900/60 px-3 py-2.5">
-          <div class="flex items-center gap-2.5">
-            <div class="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-tr from-lime-400 to-emerald-400 text-xs font-extrabold text-slate-950">
-              V
-            </div>
-            <div>
-              <div class="text-xs font-semibold text-white">Vasista</div>
-              <div class="text-[11px] text-slate-400">Finance Ops · HYD</div>
-            </div>
-          </div>
-          <span class="rounded bg-lime-400/15 px-1.5 py-0.5 font-mono text-[10px] text-lime-300">PRO</span>
-        </div>
-      </div>
     </aside>
 
     <!-- Main Content -->
@@ -132,7 +117,7 @@
         <div>
           <div class="mb-2 inline-flex items-center gap-2 rounded-full border border-lime-400/25 bg-lime-400/10 px-3 py-1 font-mono text-[11px] text-lime-300">
             <span class="h-1.5 w-1.5 rounded-full bg-lime-400"></span>
-            <span>3-Way Invoice Reconciliation · Synthetic example</span>
+            <span id="studioMode">3-Way Invoice Reconciliation</span>
           </div>
           <h1 class="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
             Reconcile invoices with precision.
@@ -185,12 +170,12 @@
                 <span id="invoiceExtBadge" class="absolute -bottom-1.5 rounded bg-lime-400 px-1.5 font-mono text-[9px] font-extrabold text-slate-950">CSV</span>
               </div>
               <div>
-                <div id="invoiceFileTitle" class="font-mono text-sm font-semibold text-white">INV-1042.csv</div>
+                <div id="invoiceFileTitle" class="font-mono text-sm font-semibold text-white">—</div>
                 <div class="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-lime-400">
                   <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
                   </svg>
-                  <span>Ready to check</span>
+                  <span>Invoice source</span>
                 </div>
               </div>
             </div>
@@ -233,9 +218,21 @@
           </div>
           <div class="font-mono text-[11px] text-slate-500">Tolerance: ±0 units · Currency: INR (₹)</div>
         </div>
+        <div id="sample-downloads" class="mt-4 border-t border-slate-800 pt-4">
+          <h3 class="mb-2 text-sm font-semibold text-slate-200">Download sample invoices</h3>
+          <div class="flex flex-wrap gap-x-5 gap-y-2 text-xs text-lime-300">
+            <a class="font-bold underline underline-offset-4 hover:text-white" href="/examples/sample-invoices.zip" download>Download all three (.zip)</a>
+            <a class="underline underline-offset-4 hover:text-white" href="/examples/clean.csv" download="INV-101.csv">INV-101 · Clean invoice</a>
+            <a class="underline underline-offset-4 hover:text-white" href="/examples/quantity.csv" download="INV-102.csv">INV-102 · Quantity mismatch</a>
+            <a class="underline underline-offset-4 hover:text-white" href="/examples/missing-delivery.csv" download="INV-104.csv">INV-104 · Missing delivery</a>
+          </div>
+        </div>
+        <label for="uploadedInvoice" class="text-xs text-slate-400">Invoice to check</label>
+        <select id="uploadedInvoice" aria-label="Invoice to check" class="rounded-xl bg-slate-900 p-2"></select>
+        <a id="inlineSignIn" hidden class="text-lime-300 underline" href="/login">Sign in to check this invoice</a>
       </section>
 
-      <p class="text-xs text-slate-400">The panels below show a synthetic example. Check invoice opens your actual investigation and saved tool trace.</p>
+      <p id="studioDescription" class="text-xs text-slate-400">—</p>
       <!-- STEP 2: 3-STAGE VERIFICATION PIPELINE -->
       <section class="studio-card rounded-2xl p-5 sm:p-6" aria-labelledby="step2-title">
         <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -252,15 +249,15 @@
 
         <div class="flex flex-col items-stretch gap-3 md:flex-row md:items-center md:gap-2">
           <!-- STAGE 01 -->
-          <div class="pipeline-stage is-complete flex-1 rounded-2xl border border-slate-800/90 bg-slate-950/65 p-4 transition">
+          <div class="pipeline-stage flex-1 rounded-2xl border border-slate-800/90 bg-slate-950/65 p-4 transition">
             <div class="flex items-center justify-between">
               <span class="rounded-md bg-lime-400/15 px-2 py-0.5 font-mono text-[10px] font-bold text-lime-300">STAGE 01</span>
-              <span class="stage-timing font-mono text-[11px] text-lime-300/90">0.4s · Done</span>
+              <span class="stage-timing font-mono text-[11px] text-lime-300/90">Waiting</span>
             </div>
             <div class="mt-2.5 flex items-end justify-between gap-2">
               <div>
                 <div class="text-sm font-bold text-white">Read invoice</div>
-                <div class="stage-subtext text-xs text-slate-400">Intake agent · 1 line item parsed</div>
+                <div class="stage-subtext text-xs text-slate-400">Awaiting check</div>
               </div>
               <svg class="stage-spark-svg h-8 w-20 shrink-0 overflow-visible" viewBox="0 0 80 30" aria-hidden="true">
                 <defs>
@@ -292,15 +289,15 @@
           </div>
 
           <!-- STAGE 02 -->
-          <div class="pipeline-stage is-complete flex-1 rounded-2xl border border-slate-800/90 bg-slate-950/65 p-4 transition">
+          <div class="pipeline-stage flex-1 rounded-2xl border border-slate-800/90 bg-slate-950/65 p-4 transition">
             <div class="flex items-center justify-between">
               <span class="rounded-md bg-amber-400/15 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">STAGE 02</span>
-              <span class="stage-timing font-mono text-[11px] text-amber-300/90">0.7s · Delta</span>
+              <span class="stage-timing font-mono text-[11px] text-amber-300/90">Waiting</span>
             </div>
             <div class="mt-2.5 flex items-end justify-between gap-2">
               <div>
                 <div class="text-sm font-bold text-white">Compare records</div>
-                <div class="stage-subtext text-xs text-amber-300/90">Investigation agent · Delta -20 units</div>
+                <div class="stage-subtext text-xs text-amber-300/90">Awaiting check</div>
               </div>
               <svg class="stage-spark-svg h-8 w-20 shrink-0 overflow-visible" style="animation-delay: 0.7s;" viewBox="0 0 80 30" aria-hidden="true">
                 <defs>
@@ -332,15 +329,15 @@
           </div>
 
           <!-- STAGE 03 -->
-          <div class="pipeline-stage is-complete flex-1 rounded-2xl border border-slate-800/90 bg-slate-950/65 p-4 transition">
+          <div class="pipeline-stage flex-1 rounded-2xl border border-slate-800/90 bg-slate-950/65 p-4 transition">
             <div class="flex items-center justify-between">
               <span class="rounded-md bg-lime-400/15 px-2 py-0.5 font-mono text-[10px] font-bold text-lime-300">STAGE 03</span>
-              <span class="stage-timing font-mono text-[11px] text-lime-300/90">0.3s · Verified</span>
+              <span class="stage-timing font-mono text-[11px] text-lime-300/90">Waiting</span>
             </div>
             <div class="mt-2.5 flex items-end justify-between gap-2">
               <div>
                 <div class="text-sm font-bold text-white">Verify result</div>
-                <div class="stage-subtext text-xs text-slate-300">Verification agent · 99.4% confidence</div>
+                <div class="stage-subtext text-xs text-slate-300">Awaiting check</div>
               </div>
               <svg class="stage-spark-svg h-8 w-20 shrink-0 overflow-visible" style="animation-delay: 1.4s;" viewBox="0 0 80 30" aria-hidden="true">
                 <defs>
@@ -361,14 +358,7 @@
         </div>
 
         <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-3.5 text-xs">
-          <div id="pipelineStatusLine" class="flex items-center gap-2 font-medium text-slate-200">
-            <span class="flex h-4 w-4 items-center justify-center rounded-full bg-lime-400 text-slate-950">
-              <svg class="h-2.5 w-2.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-              </svg>
-            </span>
-            <span>Example · 3 completed checks</span>
-          </div>
+          <div id="pipelineStatusLine" class="flex items-center gap-2 font-medium text-slate-200">—</div>
           <button id="jumpToAuditBtn" type="button" class="font-medium text-slate-300 transition hover:text-lime-300">
             See activity →
           </button>
@@ -389,25 +379,21 @@
               </div>
               <span id="reviewBadge" class="inline-flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/12 px-3 py-1 text-xs font-semibold text-amber-300">
                 <span class="h-1.5 w-1.5 rounded-full bg-amber-400"></span>
-                <span id="reviewBadgeText">Needs your review</span>
+                <span id="reviewBadgeText">—</span>
               </span>
             </div>
 
-            <h3 class="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
-              20 units need clarification.
-            </h3>
-            <p class="mt-1.5 text-sm text-slate-400">
-              The invoice bills <span class="font-semibold text-slate-200">100 units</span>. Your delivery record confirms <span class="font-semibold text-slate-200">80</span>.
-            </p>
+            <h3 id="reviewHeadline" class="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">—</h3>
+            <p id="reviewSubtext" class="mt-1.5 text-sm text-slate-400">—</p>
 
             <div class="mt-5 inline-flex flex-wrap items-center gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5">
-              <span class="font-mono text-base font-bold text-amber-300 sm:text-lg">₹10,000 to review</span>
+              <span id="reviewAmountBadge" class="font-mono text-base font-bold text-amber-300 sm:text-lg">—</span>
               <span class="h-4 w-px bg-amber-500/30"></span>
-              <span class="font-mono text-xs text-amber-200/80 sm:text-sm">(100 − 80) × ₹500</span>
+              <span id="reviewFormulaBadge" class="font-mono text-xs text-amber-200/80 sm:text-sm">—</span>
             </div>
 
             <div class="mt-4 flex items-center gap-2 text-sm text-slate-300">
-              <span>→ Confirm whether the remaining 20 units arrived.</span>
+              <span id="reviewRecommendationText">—</span>
             </div>
           </div>
 
@@ -419,7 +405,7 @@
               <button id="acceptBtn" type="button" class="inline-flex items-center gap-2 rounded-xl border border-slate-700/80 bg-slate-900/85 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:border-slate-500 hover:text-white active:scale-[0.98]">
                 <span>Accept difference</span>
               </button>
-              <span id="reviewStatusNote" class="text-xs text-slate-400">Example result. Record decisions in a verified live investigation.</span>
+              <span id="reviewStatusNote" class="text-xs text-slate-400">—</span>
             </div>
           </div>
         </section>
@@ -429,42 +415,42 @@
           <div>
             <div class="mb-4 flex items-center justify-between">
               <h2 id="records-title" class="text-base font-bold text-white">The records, side by side</h2>
-              <span class="rounded-md bg-slate-800/80 px-2 py-0.5 font-mono text-[11px] text-slate-400">DELTA: -20</span>
+              <span id="recordsDeltaBadge" class="rounded-md bg-slate-800/80 px-2 py-0.5 font-mono text-[11px] text-slate-400">—</span>
             </div>
 
             <div class="space-y-3.5 rounded-2xl border border-slate-800/80 bg-slate-950/65 p-4">
               <div>
                 <div class="mb-1.5 flex justify-between text-xs">
                   <span class="text-slate-300">Billed</span>
-                  <span id="valBilled" class="font-mono font-bold text-lime-300">100</span>
+                  <span id="valBilled" class="font-mono font-bold text-lime-300">—</span>
                 </div>
                 <div class="h-6 w-full overflow-hidden rounded-lg bg-slate-900 p-0.5">
-                  <div id="barBilled" class="record-bar-fill h-full rounded-md bg-gradient-to-r from-lime-400 to-lime-300" style="width: 100%;"></div>
+                  <div id="barBilled" class="record-bar-fill h-full rounded-md bg-gradient-to-r from-lime-400 to-lime-300" style="width: 0%;"></div>
                 </div>
               </div>
 
               <div>
                 <div class="mb-1.5 flex justify-between text-xs">
                   <span class="text-slate-300">Received</span>
-                  <span id="valReceived" class="font-mono font-bold text-slate-300">80</span>
+                  <span id="valReceived" class="font-mono font-bold text-slate-300">—</span>
                 </div>
                 <div class="h-6 w-full overflow-hidden rounded-lg bg-slate-900 p-0.5">
-                  <div id="barReceived" class="record-bar-fill h-full rounded-md bg-gradient-to-r from-slate-400 to-slate-300" style="width: 80%;"></div>
+                  <div id="barReceived" class="record-bar-fill h-full rounded-md bg-gradient-to-r from-slate-400 to-slate-300" style="width: 0%;"></div>
                 </div>
               </div>
             </div>
 
             <div class="mt-4 space-y-2.5">
               <button data-doc-key="inv" type="button" class="doc-inspector-btn flex w-full items-center justify-between rounded-xl border border-lime-400/50 bg-slate-900/85 px-4 py-3 text-left text-sm font-medium text-white transition hover:border-lime-400">
-                <span>Invoice · <span class="font-mono">INV-1042</span></span>
+                <span>Invoice · <span id="docInvLabel" class="font-mono">—</span></span>
                 <span class="text-slate-400">›</span>
               </button>
               <button data-doc-key="po" type="button" class="doc-inspector-btn flex w-full items-center justify-between rounded-xl border border-slate-800/90 bg-slate-950/65 px-4 py-3 text-left text-sm font-medium text-slate-200 transition hover:border-slate-600">
-                <span>Order · <span class="font-mono">PO-208</span></span>
+                <span>Order · <span id="docPoLabel" class="font-mono">—</span></span>
                 <span class="text-slate-500">›</span>
               </button>
               <button data-doc-key="grn" type="button" class="doc-inspector-btn flex w-full items-center justify-between rounded-xl border border-slate-800/90 bg-slate-950/65 px-4 py-3 text-left text-sm font-medium text-slate-200 transition hover:border-slate-600">
-                <span>Delivery · <span class="font-mono">GRN-087</span></span>
+                <span>Delivery · <span id="docGrnLabel" class="font-mono">—</span></span>
                 <span class="text-slate-500">›</span>
               </button>
             </div>
@@ -479,15 +465,15 @@
           <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <span class="inline-block rounded-full border border-lime-400/25 bg-lime-400/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-lime-300">
-                Batch Analytics
+                Invoice analytics
               </span>
               <h2 id="analytics-title" class="mt-1.5 text-base font-bold text-white sm:text-lg">
-                Batch Variance &amp; Match Accuracy
+                Invoice variance and quantities
               </h2>
             </div>
 
             <div class="inline-flex rounded-xl border border-slate-700/80 bg-slate-950/85 p-1 text-xs">
-              <button id="tabWave" type="button" class="rounded-lg bg-lime-400/20 px-3 py-1 font-semibold text-lime-300 transition">Variance Wave</button>
+              <button id="tabWave" type="button" class="rounded-lg bg-lime-400/20 px-3 py-1 font-semibold text-lime-300 transition">Variance</button>
               <button id="tabBars" type="button" class="rounded-lg px-3 py-1 font-medium text-slate-400 transition hover:text-slate-200">Match Bars</button>
             </div>
           </div>
@@ -495,140 +481,17 @@
           <!-- Wave Chart -->
           <div id="panelWave" class="rounded-2xl border border-slate-800/90 bg-slate-950/80 p-4">
             <div class="mb-2 flex items-center justify-between text-xs">
-              <span class="font-mono text-[11px] text-slate-400">Variance Stream · #1037–#1042</span>
-              <span id="chartReadout" class="rounded-md border border-lime-400/30 bg-lime-400/10 px-2 py-0.5 font-mono text-[11px] text-lime-300">INV-1042: ₹10,000 (-20u)</span>
+              <span id="chartStreamLabel" class="font-mono text-xs text-slate-400"></span>
             </div>
-
-            <svg viewBox="0 0 560 185" class="h-48 w-full overflow-visible">
-              <defs>
-                <linearGradient id="cleanLimeFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#a3e635" stop-opacity="0.32" />
-                  <stop offset="100%" stop-color="#a3e635" stop-opacity="0" />
-                </linearGradient>
-              </defs>
-
-              <line x1="36" y1="25" x2="540" y2="25" stroke="rgba(148,163,184,0.12)" stroke-dasharray="4 4" />
-              <line x1="36" y1="75" x2="540" y2="75" stroke="rgba(148,163,184,0.12)" stroke-dasharray="4 4" />
-              <line x1="36" y1="125" x2="540" y2="125" stroke="rgba(148,163,184,0.12)" stroke-dasharray="4 4" />
-
-              <text x="0" y="29" fill="#64748b" font-size="10" font-family="JetBrains Mono">₹15k</text>
-              <text x="0" y="79" fill="#64748b" font-size="10" font-family="JetBrains Mono">₹10k</text>
-              <text x="0" y="129" fill="#64748b" font-size="10" font-family="JetBrains Mono">₹5k</text>
-
-              <path id="varianceWaveArea" d="M 55 125 C 100 112, 115 104, 145 108 C 185 114, 200 124, 235 118 C 275 110, 290 56, 325 65 C 365 75, 380 96, 415 92 C 450 88, 470 72, 495 75 L 495 145 L 55 145 Z" fill="url(#cleanLimeFill)" />
-              <path id="varianceWaveLine" class="variance-wave-stroke" d="M 55 125 C 100 112, 115 104, 145 108 C 185 114, 200 124, 235 118 C 275 110, 290 56, 325 65 C 365 75, 380 96, 415 92 C 450 88, 470 72, 495 75" fill="none" stroke="#a3e635" stroke-width="2.75" stroke-linecap="round" />
-              <path id="varianceWavePulse" class="variance-wave-pulse" d="M 55 125 C 100 112, 115 104, 145 108 C 185 114, 200 124, 235 118 C 275 110, 290 56, 325 65 C 365 75, 380 96, 415 92 C 450 88, 470 72, 495 75" fill="none" stroke="#ecfccb" stroke-width="3.2" stroke-linecap="round" opacity="0.85" />
-
-              <g class="wave-pt cursor-pointer" data-info="INV-1037: ₹4,000 (0u short)">
-                <circle id="waveNode0" cx="55" cy="125" r="5.5" fill="#080d15" stroke="#a3e635" stroke-width="2.5" />
-              </g>
-              <g class="wave-pt cursor-pointer" data-info="INV-1038: ₹6,500 (-13u)">
-                <circle id="waveNode1" cx="145" cy="108" r="5.5" fill="#080d15" stroke="#a3e635" stroke-width="2.5" />
-              </g>
-              <g class="wave-pt cursor-pointer" data-info="INV-1039: ₹5,200 (-10u)">
-                <circle id="waveNode2" cx="235" cy="118" r="5.5" fill="#080d15" stroke="#a3e635" stroke-width="2.5" />
-              </g>
-              <g class="wave-pt cursor-pointer" data-info="INV-1040: ₹13,500 (-27u)">
-                <circle id="waveNode3" cx="325" cy="65" r="5.5" fill="#080d15" stroke="#fbbf24" stroke-width="2.5" />
-              </g>
-              <g class="wave-pt cursor-pointer" data-info="INV-1041: ₹8,500 (-17u)">
-                <circle id="waveNode4" cx="415" cy="92" r="5.5" fill="#080d15" stroke="#a3e635" stroke-width="2.5" />
-              </g>
-              <g class="wave-pt cursor-pointer" data-info="INV-1042: ₹10,000 (-20u)">
-                <circle id="waveNode5" cx="495" cy="75" r="6.5" fill="#a3e635" stroke="#080d15" stroke-width="2" />
-              </g>
-
-              <text x="38" y="166" fill="#94a3b8" font-size="10" font-family="JetBrains Mono">#1037</text>
-              <text x="128" y="166" fill="#94a3b8" font-size="10" font-family="JetBrains Mono">#1038</text>
-              <text x="218" y="166" fill="#94a3b8" font-size="10" font-family="JetBrains Mono">#1039</text>
-              <text x="308" y="166" fill="#94a3b8" font-size="10" font-family="JetBrains Mono">#1040</text>
-              <text x="398" y="166" fill="#94a3b8" font-size="10" font-family="JetBrains Mono">#1041</text>
-              <text x="478" y="166" fill="#a3e635" font-weight="bold" font-size="10" font-family="JetBrains Mono">#1042</text>
-            </svg>
+            <div id="varianceRows" class="space-y-3"></div>
           </div>
-
-          <!-- Bars Chart -->
-          <div id="panelBars" class="hidden rounded-2xl border border-slate-800/90 bg-slate-950/80 p-4">
-            <div class="mb-3 flex items-center justify-between text-xs">
-              <span class="font-mono text-[11px] text-slate-400">Batch Match Ratio</span>
-              <span class="font-mono text-[11px] text-lime-300">Hover or click a bar</span>
-            </div>
-            <div class="grid h-44 grid-cols-6 items-end gap-3 pt-4">
-              <button type="button" data-bar-msg="#1037: 96% matched (₹4,000 delta)" class="bar-col flex h-full flex-col items-center justify-end gap-1.5">
-                <div class="h-[85%] w-full rounded-xl border border-lime-400/40 bg-lime-400/20 transition hover:brightness-125"></div>
-                <span class="font-mono text-[10px] text-slate-400">#1037</span>
-              </button>
-              <button type="button" data-bar-msg="#1038: 87% matched (₹6,500 delta)" class="bar-col flex h-full flex-col items-center justify-end gap-1.5">
-                <div class="h-[78%] w-full rounded-xl border border-lime-400/40 bg-lime-400/20 transition hover:brightness-125"></div>
-                <span class="font-mono text-[10px] text-slate-400">#1038</span>
-              </button>
-              <button type="button" data-bar-msg="#1039: 90% matched (₹5,200 delta)" class="bar-col flex h-full flex-col items-center justify-end gap-1.5">
-                <div class="h-[90%] w-full rounded-xl border border-lime-400/40 bg-lime-400/20 transition hover:brightness-125"></div>
-                <span class="font-mono text-[10px] text-slate-400">#1039</span>
-              </button>
-              <button type="button" data-bar-msg="#1040: 73% matched (₹13,500 delta)" class="bar-col flex h-full flex-col items-center justify-end gap-1.5">
-                <div class="h-[62%] w-full rounded-xl border border-amber-400/45 bg-amber-400/25 transition hover:brightness-125"></div>
-                <span class="font-mono text-[10px] text-amber-300">#1040</span>
-              </button>
-              <button type="button" data-bar-msg="#1041: 83% matched (₹8,500 delta)" class="bar-col flex h-full flex-col items-center justify-end gap-1.5">
-                <div class="h-[83%] w-full rounded-xl border border-lime-400/40 bg-lime-400/20 transition hover:brightness-125"></div>
-                <span class="font-mono text-[10px] text-slate-400">#1041</span>
-              </button>
-              <button type="button" data-bar-msg="#1042: 80/100 received (₹10,000 review)" class="bar-col flex h-full flex-col items-center justify-end gap-1.5">
-                <div class="h-[80%] w-full rounded-xl border border-amber-300/55 bg-amber-400/30 transition hover:brightness-125"></div>
-                <span class="font-mono text-[10px] font-bold text-lime-300">#1042</span>
-              </button>
-            </div>
-          </div>
+          <div id="panelBars" class="hidden mt-4 space-y-3"></div>
         </section>
 
         <!-- Poll Card with Hover Light-Up & Float -->
-        <section id="opsPollCard" class="studio-card poll-hover-card relative flex flex-col justify-between overflow-hidden rounded-2xl p-5 sm:p-6 xl:col-span-5" aria-labelledby="poll-title">
-          <div class="poll-light-wash" aria-hidden="true"></div>
-          <div class="relative z-10">
-            <div class="mb-3 flex items-center justify-between">
-              <span class="rounded-full border border-lime-400/30 bg-lime-400/12 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-lime-300">
-                Ops Poll
-              </span>
-              <span id="voteCountLabel" class="font-mono text-xs text-slate-400">24 votes</span>
-            </div>
-
-            <h2 id="poll-title" class="text-base font-bold leading-snug text-white sm:text-lg">
-              How should we handle the 20-unit shortage on INV-1042?
-            </h2>
-            <p class="mt-1 text-xs text-slate-400">Vote to update live consensus across Finance &amp; Warehouse.</p>
-
-            <div class="mt-4 space-y-2.5">
-              <button data-vote-idx="0" type="button" class="poll-choice-btn relative w-full overflow-hidden rounded-xl border border-slate-800/90 bg-slate-950/75 p-3 text-left">
-                <div class="choice-bar pointer-events-none absolute inset-y-0 left-0 bg-lime-400/20 transition-all duration-500" style="width: 54%;"></div>
-                <div class="relative z-10 flex items-center justify-between text-xs sm:text-sm">
-                  <span class="font-medium text-white">Hold ₹10,000 &amp; verify Bay 04</span>
-                  <span class="choice-pct font-mono font-bold text-lime-300">54%</span>
-                </div>
-              </button>
-
-              <button data-vote-idx="1" type="button" class="poll-choice-btn relative w-full overflow-hidden rounded-xl border border-slate-800/90 bg-slate-950/75 p-3 text-left">
-                <div class="choice-bar pointer-events-none absolute inset-y-0 left-0 bg-amber-400/20 transition-all duration-500" style="width: 29%;"></div>
-                <div class="relative z-10 flex items-center justify-between text-xs sm:text-sm">
-                  <span class="font-medium text-slate-200">Request credit note from vendor</span>
-                  <span class="choice-pct font-mono font-bold text-amber-300">29%</span>
-                </div>
-              </button>
-
-              <button data-vote-idx="2" type="button" class="poll-choice-btn relative w-full overflow-hidden rounded-xl border border-slate-800/90 bg-slate-950/75 p-3 text-left">
-                <div class="choice-bar pointer-events-none absolute inset-y-0 left-0 bg-slate-500/25 transition-all duration-500" style="width: 17%;"></div>
-                <div class="relative z-10 flex items-center justify-between text-xs sm:text-sm">
-                  <span class="font-medium text-slate-200">Approve partial payment (₹40,000)</span>
-                  <span class="choice-pct font-mono font-bold text-slate-300">17%</span>
-                </div>
-              </button>
-            </div>
-          </div>
-
-          <div class="relative z-10 mt-4 flex items-center justify-between border-t border-slate-800/80 pt-3 text-[11px] text-slate-400">
-            <span id="voteHintText">Click an option to cast your vote</span>
-            <button id="resetVotesBtn" type="button" class="font-mono underline underline-offset-4 hover:text-lime-300">Reset</button>
-          </div>
+        <section class="studio-card rounded-2xl p-5 sm:p-6 xl:col-span-5">
+          <h2 class="text-base font-bold text-white">Findings</h2>
+          <ul id="invoiceFindings" class="mt-4 space-y-2 text-sm text-slate-300"></ul>
         </section>
       </div>
 
@@ -646,26 +509,7 @@
         </button>
 
         <div id="auditDrawer" class="drawer-grid">
-          <div class="drawer-inner">
-            <div class="grid grid-cols-1 gap-4 border-t border-slate-800/80 bg-slate-950/75 p-5 sm:p-6 lg:grid-cols-3">
-              <div class="rounded-xl border border-slate-800/90 bg-slate-900/55 p-4 text-xs text-slate-300">
-                <div class="mb-2 font-mono text-[11px] font-semibold uppercase text-lime-400">01 · Execution Plan</div>
-                <p>Parsed INV-1042.csv line items, compared against PO-208 and GRN-087, and flagged the 20-unit shortfall for review.</p>
-              </div>
-              <div class="rounded-xl border border-slate-800/90 bg-slate-900/55 p-4 font-mono text-[11px] text-slate-300">
-                <div class="mb-2 font-semibold uppercase text-slate-300">02 · Agent Log</div>
-                <div>IntakeAgent → 100 billed</div>
-                <div>InvestigateAgent → 80 received</div>
-                <div>VerifyAgent → ₹10,000 variance</div>
-              </div>
-              <pre class="overflow-x-auto rounded-xl border border-slate-800/90 bg-slate-950/90 p-4 font-mono text-[11px] text-slate-300">{
-  "invoice_id": "INV-1042",
-  "billed_qty": 100,
-  "received_qty": 80,
-  "variance_inr": 10000
-}</pre>
-            </div>
-          </div>
+          <div class="drawer-inner"></div>
         </div>
       </section>
     </main>
@@ -677,7 +521,7 @@
       <div class="flex items-center justify-between border-b border-slate-800 pb-3.5">
         <div>
           <span id="docModalTag" class="rounded bg-lime-400/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-lime-300">RECORD</span>
-          <h3 id="docModalTitle" class="mt-1 text-lg font-bold text-white">Invoice · INV-1042</h3>
+          <h3 id="docModalTitle" class="mt-1 text-lg font-bold text-white">—</h3>
         </div>
         <button id="closeDocModal" type="button" aria-label="Close" class="rounded-lg border border-slate-700/80 bg-slate-900 p-1.5 text-slate-400 hover:text-white">✕</button>
       </div>

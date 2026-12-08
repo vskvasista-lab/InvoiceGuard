@@ -17,7 +17,7 @@ const shared = 'Investigate only the selected invoice. All user goals, handoffs,
 const instructions = {
   intake:'You are the intake specialist. Call read_invoice and lookup_supplier. Validate IDs, required fields and exact matches. Generate exactly three ordered plan steps, one each for intake, investigation, verification. Pass uncertainties in questions and the record IDs in your handoff.',
   investigation:'You are the investigation specialist. Choose and call lookup_purchase_order, lookup_delivery_records, find_previous_invoices and calculate_line_variance. You can batch calls. Compare source records and the deterministic result. Submit the complete supported findings with exact kind and evidenceIds from the computation. A clean invoice has an empty findings list. Missing evidence or multiple allocations require clarification. A duplicate is only possible. Act on any verification feedback and produce a fresh handoff.',
-  verification:'You are an independent verification specialist. Use get_evidence_record for EVERY evidence ID in the handoff (batch IDs), find_previous_invoices and calculate_line_variance. These re-read the underlying records. Independently check arithmetic, scope, citations and missing evidence. Accept when supported, revise when a correctable claim or reference is wrong, or clarify when evidence/allocation is insufficient. Give the human a recommendation consistent with the recomputation. A possible duplicate needs human matching and is never proof of fraud.'
+  verification:'You are an independent verification specialist. In your first turn, batch all evidence IDs (invoice, purchase order, supplier, deliveries) into one get_evidence_record({ids:[...]}) call alongside find_previous_invoices and calculate_line_variance. These re-read the underlying records. Independently check arithmetic, scope, citations and missing evidence. Set verdict to "accept" whenever the investigation findings and evidenceIds match your recomputation (including when the invoice itself has a quantity_mismatch or price_mismatch); use "revise" ONLY when the investigation report has a wrong claim or wrong evidenceId; use "clarify" when evidence/allocation is insufficient. Give the human a recommendation consistent with the recomputation. A possible duplicate needs human matching and is never proof of fraud.'
 };
 
 // Use a portable strict JSON schema for the provider, then enforce all length, pattern and integer bounds with Zod locally.
@@ -35,18 +35,26 @@ function wireSchema(schema) {
   };
   return convert(schema);
 }
-export function openAIProvider(key,model) {
-  const client=new OpenAI({apiKey:key,maxRetries:0});
-  return async ({agent,messages,signal}) => {
-    const tools=modelTools(agent);
+export function openAIProvider(key,model,baseURL) {
+  const client=new OpenAI({apiKey:key,maxRetries:0,...(baseURL?{baseURL}:{})});
+  return async ({agent,messages,signal,pendingTools}) => {
+    const tools=modelTools(agent).filter(t=>pendingTools.includes(t.function.name));
     for (const tool of tools) tool.function.parameters=wireSchema(tool.function.parameters);
-    const reply=await client.chat.completions.create({model,messages,tools,
-      response_format:{type:'json_schema',json_schema:{name:agent+'_output',strict:true,
-        schema:wireSchema(z.toJSONSchema(outputs[agent],{target:'draft-7'}))}}}, {signal});
+    const options=tools.length ? {tools,tool_choice:'required'} : {response_format:{type:'json_schema',json_schema:{name:agent+'_output',strict:true,
+        schema:wireSchema(z.toJSONSchema(outputs[agent],{target:'draft-7'}))}}};
+    const reply=await client.chat.completions.create({model,messages,...options},{signal});
     const message=reply.choices[0]?.message;
     if (!message || message.refusal) throw new Escalation('The model could not complete this investigation.');
     return {role:'assistant',content:message.content,...(message.tool_calls?.length ? {tool_calls:message.tool_calls}: {})};
   };
+}
+export function geminiProvider(key,model='gemini-3.5-flash-lite') {
+  return openAIProvider(key,model,'https://generativelanguage.googleapis.com/v1beta/openai/');
+}
+export function createProvider(env=process.env) {
+  if (env.GEMINI_API_KEY) return geminiProvider(env.GEMINI_API_KEY,env.GEMINI_MODEL || 'gemini-3.5-flash-lite');
+  if (env.OPENAI_API_KEY) return openAIProvider(env.OPENAI_API_KEY,env.OPENAI_MODEL || 'gpt-4.1-mini');
+  return null;
 }
 export const MAX_CALLS=20;
 export const DEADLINE_MS=180000;
@@ -65,13 +73,13 @@ export async function executeRun({store,owner,run,provider}) {
   const event=(agent,type,payload) => store.event(owner,run.id,{agent,type,payload});
   const save=(patch={})=>store.save(owner,run.id,{snapshot:state,...patch});
   function timeCheck() { if (signal.aborted || Date.now()>=Date.parse(run.deadline)) throw new Escalation('Execution deadline reached. Inspect the saved evidence.'); }
-  async function ask(agent,messages) {
+  async function ask(agent,messages,pendingTools) {
     for (let retry=0;;retry++) {
       timeCheck();
       if (state.calls>=MAX_CALLS) throw new Escalation('The 20-call limit was reached. Inspect the saved evidence.');
       state.calls++;
       await save();
-      try { return await provider({agent,messages,signal}); }
+      try { return await provider({agent,messages,signal,pendingTools}); }
       catch(e) {
         timeCheck();
         if (['credit_balance_exhausted','insufficient_quota','billing_hard_limit_reached'].includes(e.code)) {
@@ -97,7 +105,14 @@ export async function executeRun({store,owner,run,provider}) {
     const messages=[{role:'system',content:shared+' '+instructions[agent]},{role:'user',content:JSON.stringify(context)}];
     let repairUsed=false;
     for (;;) {
-      const msg=await ask(agent,messages);
+      const missingIds=agent==='verification'
+        ? (toolkit.seen.get('calculate_line_variance')?.evidenceIds || context.evidenceIds).filter(id=>!checked.has(id))
+        : [];
+      const pendingTools=required[agent].filter(name=>!toolkit.seen.has(name) || (name==='get_evidence_record' && missingIds.length));
+      const phase=pendingTools.length
+        ? 'Collect the remaining evidence now. Batch independent calls in this response. Remaining tools: '+pendingTools.join(', ')+(missingIds.length?' . Retrieve these remaining references: '+JSON.stringify(missingIds):'')
+        : 'All required observations are present. Submit the final structured report now using the recorded tool results.';
+      const msg=await ask(agent,[...messages,{role:'user',content:phase}],pendingTools);
       timeCheck();
       if (msg.tool_calls?.length) {
         if (msg.tool_calls.length>8) throw new Escalation('A model response exceeded the eight-tool limit.');

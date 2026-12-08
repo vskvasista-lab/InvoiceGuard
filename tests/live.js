@@ -6,12 +6,13 @@ import { setTimeout as pause } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import { createApp } from '../server/app.js';
 import { makeStore } from '../server/store.js';
-import { openAIProvider } from '../server/agents.js';
+import { createProvider } from '../server/agents.js';
 dotenv.config({path:fileURLToPath(new URL('../server/.env',import.meta.url)),quiet:true});
 const env=process.env;
-for(const k of ['OPENAI_API_KEY','SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY','JWT_SECRET'])if(!env[k])throw Error('Live test needs backend setting '+k);
+if(!env.GEMINI_API_KEY && !env.OPENAI_API_KEY)throw Error('Live test needs GEMINI_API_KEY or OPENAI_API_KEY');
+for(const k of ['SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY','JWT_SECRET'])if(!env[k])throw Error('Live test needs backend setting '+k);
 const app=createApp({store:makeStore(env.SUPABASE_URL,env.SUPABASE_SERVICE_ROLE_KEY),
-  provider:openAIProvider(env.OPENAI_API_KEY,env.OPENAI_MODEL || 'gpt-4.1-mini'),secret:env.JWT_SECRET,origins:[]});
+  provider:createProvider(env),secret:env.JWT_SECRET,origins:[]});
 const server=await new Promise(resolve=>{const s=app.listen(0,'127.0.0.1',()=>resolve(s));});
 const base='http://127.0.0.1:'+server.address().port+'/api';let token='';
 async function request(path,body){

@@ -1,4 +1,5 @@
 import express from 'express';
+import { googleAccount, verifyGoogle } from './google.js';
 import cors from 'cors';
 import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
@@ -13,17 +14,23 @@ const authFields=z.strictObject({email:z.email().max(254).transform(s=>s.toLower
 const runFields=z.strictObject({invoiceId:id,goal:z.string().trim().min(5).max(1000),requestId:z.uuid()});
 const reviewFields=z.strictObject({action:z.enum(['approve','reject','clarify']),note:z.string().trim().max(500)});
 const dummyHash=bcrypt.hashSync('invalid-login-placeholder',12);
-export function createApp({store,provider,secret,origins,trustProxy=false}) {
+export function createApp({store,provider,secret,origins,googleClientId=null,trustProxy=false}) {
   const app=express();
   app.disable('x-powered-by');
   if (trustProxy) app.set('trust proxy',1);
   app.use(helmet(),cors({origin:(origin,cb)=>cb(null,!origin || origins.includes(origin))}),express.json({limit:'160kb'}));
   app.use('/api',(_req,res,next)=>{res.set('Cache-Control','no-store');next();});
-  app.get('/api/health',(_req,res)=>res.json({backend:'online',aiConfigured:!!provider,databaseConfigured:!!store,authConfigured:!!secret}));
+  app.get('/api/health',(_req,res)=>res.json({backend:'online',aiConfigured:!!provider,databaseConfigured:!!store,authConfigured:!!secret,googleClientId}));
   app.use('/api',(_req,_res,next)=> !store || !secret ? next(new PublicError(503,'Workspace requires a configured database and JWT secret.')) : next());
   app.use('/api/auth',rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:'draft-7',legacyHeaders:false,
     message:{error:'Too many authentication attempts. Try again later.'}}));
   const session = user=>({token:jwt.sign({sub:user.id},secret,{algorithm:'HS256',expiresIn:'8h',issuer:'invoiceguard',audience:'workspace'}),email:user.email});
+  app.post('/api/auth/google',async(req,res)=>{
+    if(!googleClientId) throw new PublicError(503,'Google sign-in needs a configured web client ID.');
+    const {credential}=z.strictObject({credential:z.string().min(1).max(16384)}).parse(req.body);
+    const identity=await verifyGoogle(credential,googleClientId);
+    res.json(session(await googleAccount(store,identity)));
+  });
   app.post('/api/auth/register',async(req,res)=>{
     const {email,password}=authFields.parse(req.body);
     const password_hash=await bcrypt.hash(password,12);
@@ -58,7 +65,7 @@ export function createApp({store,provider,secret,origins,trustProxy=false}) {
         if (/^INV-10[1-4](-H)?$/.test(row.id)) throw new PublicError(400,'Row '+(index+2)+': load the synthetic samples before importing their reserved IDs.');
         fresh.push(row);
       } else if (Object.keys(row).some(k=>k!=='source' && row[k]!==existing[k])) {
-        throw new PublicError(409,'Row '+(index+2)+': record_id already exists with different data.');
+        throw new PublicError(409,'Row '+(index+2)+': record_id '+row.id+' already exists with different data. Give the changed invoice a new record_id and upload it again.');
       }
     }
     if(fresh.length) await store.upload(req.owner,fresh);

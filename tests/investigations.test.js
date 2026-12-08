@@ -31,7 +31,7 @@ after(async()=>{await server?.close();await fixture?.close();});
 async function run(mode='normal',invoice='INV-102',options={}){
   const r=await store.createRun(owner,{invoice_id:invoice,request_id:randomUUID(),goal:'Investigate the invoice.',snapshot:initialState(),
     deadline:new Date(Date.now()+120000).toISOString(),...options});
-  await executeRun({store,owner,run:r,provider:fixtureProvider(mode)});
+  await executeRun({store,owner,run:r,provider:typeof mode==='function'?mode:fixtureProvider(mode)});
   return store.run(owner,r.id);
 }
 for (const [invoice,status,kind,amount] of [
@@ -51,6 +51,25 @@ for (const [invoice,status,kind,amount] of [
     for(const f of r.snapshot.findings) for(const evidence of f.evidenceIds)assert.ok(independentlyRead.some(row=>row.id===evidence));
   });
 }
+test('agents that select one tool per call exhaust their checklist and hand off within budget',async()=>{
+  const finish=fixtureProvider();
+  const offered=new Map();
+  const result=await run(async request=>{
+    const {agent,pendingTools,messages}=request;
+    const done=offered.get(agent) || new Set();
+    if(pendingTools.length){
+      assert.ok(pendingTools.every(name=>!done.has(name)));
+      const name=pendingTools[0];
+      done.add(name);offered.set(agent,done);
+      const args=name==='get_evidence_record'?{ids:JSON.parse(messages[1].content).evidenceIds}:{};
+      return {role:'assistant',content:null,tool_calls:[{id:randomUUID(),type:'function',function:{name,arguments:JSON.stringify(args)}}]};
+    }
+    return finish(request);
+  });
+  assert.equal(result.status,'awaiting_review');
+  assert.equal(result.snapshot.calls,12);
+  assert.equal(result.snapshot.calculation.amountPaise,1000000);
+});
 test('conditional reinvestigation and bounded repeated challenges',async()=>{
   for(const [mode,status] of [['revise','awaiting_review'],['always-revise','needs_clarification'],['unsupported-finding','needs_clarification']]){
     const r=await run(mode);assert.equal(r.status,status);assert.equal(r.snapshot.revisions,1);

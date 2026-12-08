@@ -1,5 +1,5 @@
 import './supplied.css';
-import {post} from './core.jsx';
+import {api,post,samples} from './core.jsx';
 
     (function () {
       'use strict';
@@ -82,10 +82,22 @@ import {post} from './core.jsx';
       const invoiceDropzone = document.getElementById('invoiceDropzone');
 
       function applyUploadedFile(file) {
-        if (!file) return;
-        if (!file.name.toLowerCase().endsWith('.csv') || file.size>65536) {notify('Choose a CSV up to 64 KiB.','amber');return;}
-        if(!sessionStorage.getItem('ig.token')){notify('Sign in from Open live workspace before uploading a private invoice.','amber');return;}
+        if (!file || running) return;
+        selectionChanged();
+        choose.value='';
+        choose.disabled=false;
+        selectedFile=null;
+        sessionStorage.removeItem('ig.invoice');
+        selectionReady=false;
+        setText('invoiceFileTitle', file.name);
+        if (!file.name.toLowerCase().endsWith('.csv') || file.size>65536 || !sessionStorage.getItem('ig.token')) {
+          status.textContent=sessionStorage.getItem('ig.token')?'Choose a CSV up to 64 KiB.':'Sign in and choose the CSV again.';
+          setText('fileSizeBadge','Upload pending');
+          signIn.hidden=!!sessionStorage.getItem('ig.token');
+          return;
+        }
         selectedFile=file;
+        status.textContent='Ready to check '+file.name;
         const titleEl = document.getElementById('invoiceFileTitle');
         const extEl = document.getElementById('invoiceExtBadge');
         const sizeEl = document.getElementById('fileSizeBadge');
@@ -120,57 +132,149 @@ import {post} from './core.jsx';
       let running=false;
       let requestId;
       let previousPayload;
+      let liveRun=null;
+      let resumeId=null;
+      let selectionReady=false;
+      const byId=id=>document.getElementById(id);
+      const setText=(id,value)=>{byId(id).textContent=value;};
+      const choose=byId('uploadedInvoice');
+      byId('goalField').value=sessionStorage.getItem('ig.goal') || byId('goalField').value;
+      const signIn=byId('inlineSignIn');
+      const status=byId('pipelineStatusLine');
+      status.setAttribute('aria-live','polite');
+      function showStages(run){
+        const events=run?.events || [];
+        const agents=['intake','investigation','verification'];
+        document.querySelectorAll('.pipeline-stage').forEach((card,i)=>{
+          const agent=agents[i];
+          const last=events.filter(e=>e.agent===agent).at(-1);
+          const active=run?.status==='running' && !!last && last.type!=='handoff' && last.type!=='stopped';
+          const complete=last?.type==='handoff';
+          card.classList.toggle('is-running',active);
+          card.classList.toggle('is-complete',complete);
+          card.querySelector('.stage-timing').textContent=complete?'Complete':active?'Working':last?'Stopped':run && run.status!=='running'?'Not run':'Waiting';
+          card.querySelector('.stage-subtext').textContent=last?.payload?.message || last?.payload?.name || agent+' agent';
+          card.querySelector('.stage-progress-fill').style.transform='scaleX('+(complete?1:active?0.5:0)+')';
+          byId('stageArrow'+(i+1))?.classList.toggle('is-active',active);
+        });
+      }
+      function resetPanels(){
+        showStages(null);
+        setText('reviewHeadline','Checking invoice');setText('reviewBadgeText','Pending');
+        for(const id of ['reviewSubtext','reviewFormulaBadge','reviewAmountBadge','reviewStatusNote','reviewRecommendationText','recordsDeltaBadge','heroExposureVal'])setText(id,'');
+        for(const id of ['valBilled','valReceived','docInvLabel','docPoLabel','docGrnLabel'])setText(id,'—');
+        for(const id of ['barBilled','barReceived'])byId(id).style.width='0';
+        setText('receiptRatio','—');
+        setText('chartStreamLabel','Awaiting invoice check');
+        setText('varianceRows','');
+        setText('panelBars','Awaiting invoice check');
+        byId('invoiceFindings').replaceChildren();
+        setText('studioDescription','Results appear here when you check the selected invoice.');
+        byId('auditDrawer').querySelector('.drawer-inner').replaceChildren();
+        for(const b of document.querySelectorAll('.doc-inspector-btn,#openGrnShortcut,#flagBtn,#acceptBtn'))b.disabled=true;
+      }
+      function renderRun(run){
+        liveRun=run;showStages(run);
+        setText('studioMode','3-Way Invoice Reconciliation');
+        setText('studioDescription','Investigation for '+run.invoice_id+'. Open activity to inspect its saved plan and tool trace.');
+
+        status.textContent=run.invoice_id+' · '+run.status.replaceAll('_',' ');
+        const calc=run.snapshot?.calculation;
+        if(calc){
+          renderResult(run);
+          for(const b of document.querySelectorAll('.doc-inspector-btn,#openGrnShortcut')){
+            const table={inv:'invoices',po:'purchase_orders',grn:'delivery_records'}[b.dataset.docKey || 'grn'];
+            b.disabled=!calc.evidenceIds.some(k=>k.startsWith(table+'/') && run.snapshot.evidence[k]);
+          }
+        }else{
+          setText('reviewHeadline',run.status==='running'?'Investigation in progress':run.status.replaceAll('_',' '));
+          setText('reviewSubtext',run.message || 'Waiting for verified evidence.');
+          setText('reviewBadgeText',run.status.replaceAll('_',' '));
+        }
+        const reviewable=run.status==='awaiting_review' && !run.decision;
+        byId('acceptBtn').disabled=!reviewable;byId('flagBtn').disabled=!reviewable;
+        const audit=byId('auditDrawer').querySelector('.drawer-inner');
+        const log=document.createElement('pre');log.className='whitespace-pre-wrap break-words p-5 text-xs text-slate-300';
+        log.textContent=JSON.stringify({plan:run.snapshot.plan,findings:run.snapshot.findings,verification:run.snapshot.feedback,events:run.events},null,2);
+        audit.replaceChildren(log);
+      }
+      async function watchRun(id){
+        resumeId=id;
+        for(;;){
+          const run=await api('/runs/'+id);
+          renderRun(run);
+          if(run.status!=='running'){resumeId=null;requestId=null;break;}
+          await new Promise(resolve=>setTimeout(resolve,750));
+        }
+      }
       async function startLiveCheck() {
         if(running)return;
         const goal=document.getElementById('goalField').value.trim();
         if(goal.length<5 || goal.length>1000){notify('Enter a goal between 5 and 1000 characters.','amber');return;}
         sessionStorage.setItem('ig.goal',goal);
-        sessionStorage.setItem('ig.invoice','INV-102');
+
         if(!sessionStorage.getItem('ig.token')) {
-          location.assign('/login?next=investigate');return;
+          signIn.hidden=false;status.textContent='Sign in to start an investigation.';signIn.focus();return;
         }
-        running=true;
+        if((!selectedFile || selectionReady) && !choose.value){status.textContent='Choose an invoice or upload a CSV.';choose.focus();return;}
+        running=true;choose.disabled=true;
         const button=document.getElementById('startCheckText');
-        button.textContent='Starting…';
+        button.textContent='Checking…';
+        byId('startCheckBtn').disabled=true;byId('replayCheckBtn').disabled=true;
+        signIn.hidden=true;
+        if(!resumeId){liveRun=null;resetPanels();}
+        status.textContent='Starting investigation…';
+        byId('step2-title').scrollIntoView({behavior:'smooth',block:'center'});
         try {
-          let invoiceId='INV-102';
+          if(resumeId){await watchRun(resumeId);return;}
+          let invoiceId=choose.value;
           if(selectedFile){
-            const upload=await post('/uploads',{csv:await selectedFile.text()});
-            invoiceId=upload.ids[0];
-            if(upload.ids.length>1){sessionStorage.setItem('ig.invoice',invoiceId);location.assign('/investigate');return;}
-          }else await post('/samples');
+            if(!selectionReady){
+              // Downloadable sample CSVs reference the seeded order and delivery records.
+              await post('/samples');
+              const upload=await post('/uploads',{csv:await selectedFile.text()});
+              for(const id of upload.ids)addInvoiceOption(id);
+              choose.value=upload.ids.length===1?upload.ids[0]:'';
+              selectionReady=true;
+              if(upload.ids.length>1){status.textContent='Choose an uploaded invoice and click Check invoice.';setText('reviewHeadline','Choose an invoice');choose.focus();return;}
+            }
+            invoiceId=choose.value;
+          }else if(samples.some(sample=>sample.id===invoiceId)) {
+            await post('/samples');
+          }
+
+          sessionStorage.setItem('ig.invoice',invoiceId);
           const payload={invoiceId,goal};
-          if(JSON.stringify(payload)!==previousPayload){previousPayload=JSON.stringify(payload);requestId=crypto.randomUUID();}
+          if(!requestId || JSON.stringify(payload)!==previousPayload){previousPayload=JSON.stringify(payload);requestId=crypto.randomUUID();}
           const run=await post('/runs',{...payload,requestId});
-          location.assign('/runs/'+run.id);
-        }catch(e){notify(e.message,'amber');}finally{running=false;button.textContent='Check invoice';}
+          await watchRun(run.id);
+        }catch(e){status.textContent=e.message;setText('reviewHeadline','Check interrupted');setText('reviewSubtext',e.message);notify(e.message,'amber');}
+        finally{running=false;choose.disabled=false;button.textContent=resumeId?'Resume check':'Check invoice';byId('startCheckBtn').disabled=false;byId('replayCheckBtn').disabled=false;}
       }
-      window.addEventListener('ig:expired',()=>{sessionStorage.removeItem('ig.token');sessionStorage.removeItem('ig.email');location.assign('/login?next=investigate')});
+      window.addEventListener('ig:expired',()=>{sessionStorage.removeItem('ig.token');sessionStorage.removeItem('ig.email');signIn.hidden=false;signIn.focus()});
       for(const id of ['startCheckBtn','replayCheckBtn'])document.getElementById(id).onclick=startLiveCheck;
-      for(const id of ['flagBtn','acceptBtn'])document.getElementById(id).onclick=()=>notify('Open a verified investigation to record a decision.','info');
+      async function decide(action){
+        if(liveRun?.status!=='awaiting_review' || liveRun.decision){notify('Run an invoice check before recording a decision.','info');return;}
+        const id=liveRun.id;
+        const note=action==='clarify'?window.prompt('What needs clarification?')?.trim():'';
+        if(action==='clarify' && !note)return;
+        try{
+          byId('flagBtn').disabled=true;byId('acceptBtn').disabled=true;
+          await post('/runs/'+id+'/review',{action,note});
+          const updated=await api('/runs/'+id);
+          if(liveRun?.id===id)renderRun(updated);
+        }catch(e){if(liveRun?.id===id)renderRun(liveRun);notify(e.message,'amber');}
+      }
+      byId('flagBtn').onclick=()=>decide('clarify');
+      byId('acceptBtn').onclick=()=>decide('approve');
 
       // Document Modal
       const docModal = document.getElementById('docModal');
-      const docsMap = {
-        inv: {
-          tag: 'INVOICE',
-          title: 'Invoice · INV-1042',
-          body: '<div class="space-y-2 rounded-xl border border-slate-800 bg-slate-950 p-4"><div>Vendor: Apex Industrial Supplies</div><div>Billed Qty: <span class="text-lime-300">100 units @ ₹500</span></div><div>Total: ₹50,000</div></div>'
-        },
-        po: {
-          tag: 'PURCHASE ORDER',
-          title: 'Order · PO-208',
-          body: '<div class="space-y-2 rounded-xl border border-slate-800 bg-slate-950 p-4"><div>PO Status: Approved</div><div>Authorized Qty: 100 units @ ₹500</div><div>Cap: ₹50,000</div></div>'
-        },
-        grn: {
-          tag: 'DELIVERY NOTE',
-          title: 'Delivery · GRN-087',
-          body: '<div class="space-y-2 rounded-xl border border-slate-800 bg-slate-950 p-4"><div>Dock: Bay 04</div><div>Received Qty: <span class="text-amber-300">80 units</span></div><div>Shortfall: -20 units (₹10,000)</div></div>'
-        }
-      };
+      const docsMap = {};
 
       function showDocModal(key) {
-        const item = docsMap[key] || docsMap.inv;
+        const item = docsMap[key];
+        if(!item)return;
         const tag = document.getElementById('docModalTag');
         const title = document.getElementById('docModalTitle');
         const content = document.getElementById('docModalContent');
@@ -201,7 +305,6 @@ import {post} from './core.jsx';
       const tabBars = document.getElementById('tabBars');
       const panelWave = document.getElementById('panelWave');
       const panelBars = document.getElementById('panelBars');
-      const chartReadout = document.getElementById('chartReadout');
 
       tabWave?.addEventListener('click', () => {
         panelWave?.classList.remove('hidden');
@@ -215,92 +318,6 @@ import {post} from './core.jsx';
         panelWave?.classList.add('hidden');
         if (tabBars) tabBars.className = 'rounded-lg bg-lime-400/20 px-3 py-1 font-semibold text-lime-300 transition';
         if (tabWave) tabWave.className = 'rounded-lg px-3 py-1 font-medium text-slate-400 transition hover:text-slate-200';
-      });
-
-      document.querySelectorAll('.wave-pt').forEach((pt) => {
-        const info = pt.getAttribute('data-info');
-        if (info && chartReadout) {
-          pt.addEventListener('mouseenter', () => {
-            chartReadout.textContent = info;
-          });
-          pt.addEventListener('click', () => {
-            chartReadout.textContent = info;
-            notify(info, 'lime');
-          });
-        }
-      });
-
-      document.querySelectorAll('.bar-col').forEach((col) => {
-        const msg = col.getAttribute('data-bar-msg');
-        if (msg) {
-          col.addEventListener('click', () => notify(msg, 'info'));
-        }
-      });
-
-      // Poll Voting & Hover Fill Expansion + Glow
-      const baseVotes = [13, 7, 4];
-      let votes = [...baseVotes];
-      const choiceBtns = Array.from(document.querySelectorAll('.poll-choice-btn'));
-      const opsPollCard = document.getElementById('opsPollCard');
-      let hoveredVoteIdx = -1;
-      let pollCardHovered = false;
-
-      function refreshPoll(selected = -1) {
-        const total = votes.reduce((a, b) => a + b, 0) || 1;
-        const countEl = document.getElementById('voteCountLabel');
-        if (countEl) countEl.textContent = `${total} votes`;
-
-        choiceBtns.forEach((btn, idx) => {
-          const basePct = Math.round((votes[idx] / total) * 100);
-          const boost = hoveredVoteIdx === idx ? 14 : (pollCardHovered ? 5 : 0);
-          const displayPct = Math.min(96, basePct + boost);
-          const bar = btn.querySelector('.choice-bar');
-          const pctLabel = btn.querySelector('.choice-pct');
-          if (bar) bar.style.width = `${displayPct}%`;
-          if (pctLabel) pctLabel.textContent = `${displayPct}%`;
-          btn.classList.toggle('ring-1', idx === selected);
-          btn.classList.toggle('ring-lime-400/60', idx === selected);
-        });
-      }
-
-      opsPollCard?.addEventListener('mouseenter', () => {
-        pollCardHovered = true;
-        refreshPoll();
-      });
-
-      opsPollCard?.addEventListener('mouseleave', () => {
-        pollCardHovered = false;
-        hoveredVoteIdx = -1;
-        refreshPoll();
-      });
-
-      choiceBtns.forEach((btn, idx) => {
-        btn.addEventListener('mouseenter', () => {
-          hoveredVoteIdx = idx;
-          refreshPoll();
-        });
-        btn.addEventListener('mouseleave', () => {
-          if (hoveredVoteIdx === idx) hoveredVoteIdx = -1;
-          refreshPoll();
-        });
-        btn.addEventListener('click', () => {
-          const voteIdx = Number(btn.getAttribute('data-vote-idx'));
-          if (!Number.isNaN(voteIdx) && votes[voteIdx] !== undefined) {
-            votes[voteIdx] += 1;
-            refreshPoll(voteIdx);
-            const hint = document.getElementById('voteHintText');
-            if (hint) hint.textContent = `Vote recorded · Option ${voteIdx + 1}`;
-            notify('Vote recorded', 'lime');
-          }
-        });
-      });
-
-      document.getElementById('resetVotesBtn')?.addEventListener('click', () => {
-        votes = [...baseVotes];
-        refreshPoll(-1);
-        const hint = document.getElementById('voteHintText');
-        if (hint) hint.textContent = 'Click an option to cast your vote';
-        notify('Poll reset', 'info');
       });
 
       // Audit Drawer
@@ -326,49 +343,160 @@ import {post} from './core.jsx';
       });
 
       // Animate Records Bars & Values on Hover + Initial Load
-      const recordsSideCard = document.getElementById('recordsSideCard');
       const barBilledEl = document.getElementById('barBilled');
       const barReceivedEl = document.getElementById('barReceived');
       const valBilledEl = document.getElementById('valBilled');
       const valReceivedEl = document.getElementById('valReceived');
-      let recordsAnimFrame = null;
-
-      function animateRecordsBars() {
-        if (!barBilledEl || !barReceivedEl) return;
-        if (recordsAnimFrame) cancelAnimationFrame(recordsAnimFrame);
-
-        barBilledEl.style.transition = 'none';
-        barReceivedEl.style.transition = 'none';
-        barBilledEl.style.width = '12%';
-        barReceivedEl.style.width = '10%';
-
-        const start = performance.now();
-        const duration = 780;
-
-        requestAnimationFrame(() => {
-          barBilledEl.style.transition = 'width 0.8s cubic-bezier(0.22, 1, 0.36, 1), filter 0.3s ease';
-          barReceivedEl.style.transition = 'width 0.8s cubic-bezier(0.22, 1, 0.36, 1), filter 0.3s ease';
-          barBilledEl.style.width = '100%';
-          barReceivedEl.style.width = '80%';
-        });
-
-        function step(now) {
-          const t = Math.min(1, (now - start) / duration);
-          const eased = 1 - Math.pow(1 - t, 3);
-          if (valBilledEl) valBilledEl.textContent = String(Math.round(eased * 100));
-          if (valReceivedEl) valReceivedEl.textContent = String(Math.round(eased * 80));
-          if (t < 1) {
-            recordsAnimFrame = requestAnimationFrame(step);
-          }
-        }
-        recordsAnimFrame = requestAnimationFrame(step);
+      function animateRecordsBars(billed, delivered) {
+        const maximum=Math.max(1,billed,delivered ?? 0);
+        valBilledEl.textContent=String(billed);
+        valReceivedEl.textContent=delivered===null?'Unknown':String(delivered);
+        barBilledEl.style.width=(100*billed/maximum)+'%';
+        barReceivedEl.style.width=(100*(delivered ?? 0)/maximum)+'%';
       }
 
-      recordsSideCard?.addEventListener('mouseenter', animateRecordsBars);
+      function fmtInr(paise) {
+        if (paise === null || paise === undefined) return 'Unknown';
+        return '₹' + (paise / 100).toLocaleString('en-IN',{maximumFractionDigits:2});
+      }
 
-      // Initial Bar Animation
-      window.addEventListener('DOMContentLoaded', () => {
-        setTimeout(animateRecordsBars, 120);
+      function escHtml(s) {
+        return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      }
+
+      function renderResult(latest){
+          const calc = latest.snapshot?.calculation;
+          const ev = latest.snapshot?.evidence || {};
+
+          if (calc) {
+            const billed = calc.billed;
+            const delivered = calc.delivered ?? null;
+            setText('receiptRatio',delivered===null?'Unknown':Math.round(delivered/billed*1000)/10+'%');
+            setText('chartStreamLabel',latest.invoice_id);
+            const components=[['Excess quantity',calc.excessQuantityPaise],['Price variance',calc.priceVariancePaise]];
+            byId('varianceRows').replaceChildren(...components.map(([label,amount])=>{
+              const row=document.createElement('p');
+              row.textContent=label+' · '+fmtInr(amount);
+              return row;
+            }));
+            byId('panelBars').replaceChildren(...[['Billed',billed],['Received',delivered]].map(([label,value])=>{
+              const row=document.createElement('div');
+              row.textContent=label+' · '+(value ?? 'Unknown');
+              if(value!==null){
+                const bar=document.createElement('div');
+                bar.className='mt-1 h-2 rounded bg-lime-400/70';
+                bar.style.width=(100*value/Math.max(1,billed,delivered ?? 0))+'%';
+                row.append(bar);
+              }
+              return row;
+            }));
+            const findings=calc.findings.map(f=>f.kind.replaceAll('_',' '));
+            byId('invoiceFindings').replaceChildren(...(findings.length?findings:['No exceptions found']).map(label=>{
+              const item=document.createElement('li');
+              item.textContent=label;
+              return item;
+            }));
+
+            const exposureText = calc.amountPaise === null ? 'Undetermined' : fmtInr(calc.amountPaise);
+            const heroExp = document.getElementById('heroExposureVal');
+            if (heroExp) heroExp.textContent = exposureText;
+
+            const badge = document.getElementById('reviewBadgeText');
+            const headline = document.getElementById('reviewHeadline');
+            const subtext = document.getElementById('reviewSubtext');
+            const amountBadge = document.getElementById('reviewAmountBadge');
+            const formulaBadge = document.getElementById('reviewFormulaBadge');
+            const recText = document.getElementById('reviewRecommendationText');
+            const statusNote = document.getElementById('reviewStatusNote');
+
+            const kinds = (calc.findings || []).map(f => f.kind);
+            if (badge) {
+              badge.textContent = latest.decision ? `Reviewed · ${latest.decision.action}` : latest.status === 'awaiting_review' ? 'Needs your review' : latest.status === 'needs_clarification' ? 'Needs clarification' : latest.status;
+            }
+            if (headline) {
+              if (!kinds.length) headline.textContent = `${latest.invoice_id} passed the reconciliation checks.`;
+              else if (kinds.includes('missing_delivery')) headline.textContent = `${latest.invoice_id} is missing delivery proof.`;
+              else if (kinds.includes('possible_duplicate')) headline.textContent = `${latest.invoice_id} flagged as possible duplicate.`;
+              else if (kinds.includes('quantity_mismatch') && delivered !== null && billed > delivered) headline.textContent = `${billed - delivered} units need clarification.`;
+              else headline.textContent = `${latest.invoice_id} has ${kinds.length} exception(s).`;
+            }
+            if (subtext) {
+              subtext.innerHTML = delivered === null
+                ? `The invoice bills <span class="font-semibold text-slate-200">${billed} units</span>. No verified delivery record was found.`
+                : `The invoice bills <span class="font-semibold text-slate-200">${billed} units</span>. Your delivery record confirms <span class="font-semibold text-slate-200">${delivered}</span>.`;
+            }
+            if (amountBadge) amountBadge.textContent = calc.amountPaise === null ? 'Undetermined exposure' : `${fmtInr(calc.amountPaise)} to review`;
+            if (formulaBadge) {
+              formulaBadge.textContent = calc.clarification || !calc.excessQuantityPaise || calc.priceVariancePaise ? '' : delivered === null
+                ? `${billed} units × ${fmtInr(calc.billedUnitPaise)}`
+                : `(${billed} − ${delivered}) × ${fmtInr(calc.billedUnitPaise)}`;
+            }
+            if (recText) recText.textContent = '→ ' + (latest.message || 'Open the investigation for full verification details.');
+            if (statusNote) statusNote.textContent = `Live result from ${latest.invoice_id}` + (latest.decision ? ` · Decision: ${latest.decision.action}` : '');
+
+            const deltaBadge = document.getElementById('recordsDeltaBadge');
+            if (deltaBadge) deltaBadge.textContent = delivered === null ? 'DELTA: ?' : `DELTA: ${delivered - billed}`;
+
+            const invEntry = Object.entries(ev).find(([k]) => k==='invoices/'+latest.invoice_id);
+            const poEntry = Object.entries(ev).find(([k]) => k.startsWith('purchase_orders/'));
+            const receipts = Object.entries(ev).filter(([k]) => k.startsWith('delivery_records/') && calc.evidenceIds.includes(k)).map(([,row])=>row);
+
+            const invLabel = document.getElementById('docInvLabel');
+            const poLabel = document.getElementById('docPoLabel');
+            const grnLabel = document.getElementById('docGrnLabel');
+            if (invLabel && invEntry) invLabel.textContent = invEntry[1].id;
+            if (poLabel && poEntry) poLabel.textContent = poEntry[1].id;
+            if (grnLabel) grnLabel.textContent = receipts.length ? receipts.map(row=>row.id).join(', ') : 'Unavailable';
+
+            if (invEntry) {
+              const r = invEntry[1];
+              docsMap.inv = { tag: 'INVOICE', title: `Invoice · ${escHtml(r.id)}`, body: `<div class="space-y-2 rounded-xl border border-slate-800 bg-slate-950 p-4"><div>Item: ${escHtml(r.item)}</div><div>Billed Qty: <span class="text-lime-300">${r.quantity} units @ ${fmtInr(r.unit_paise)}</span></div><div>Total: ${fmtInr(r.quantity * r.unit_paise)}</div></div>` };
+            }
+            if (poEntry) {
+              const r = poEntry[1];
+              docsMap.po = { tag: 'PURCHASE ORDER', title: `Order · ${escHtml(r.id)}`, body: `<div class="space-y-2 rounded-xl border border-slate-800 bg-slate-950 p-4"><div>Item: ${escHtml(r.item)}</div><div>Authorized Qty: ${r.quantity} units @ ${fmtInr(r.unit_paise)}</div><div>Cap: ${fmtInr(r.quantity * r.unit_paise)}</div></div>` };
+            }
+            docsMap.grn = {tag:'DELIVERY NOTE',title:'Delivery records',body:receipts.map(row=>
+              '<p>'+escHtml(row.id)+' · '+escHtml(row.item)+' · '+row.quantity+' units</p>').join('')};
+
+            animateRecordsBars(billed, delivered);
+          }
+
+      }
+
+      function selectionChanged(){
+        liveRun=null;resumeId=null;requestId=null;
+        resetPanels();
+        setText('reviewHeadline','Awaiting invoice check');
+        setText('reviewBadgeText','Ready');
+        setText('pipelineStatusLine','Choose Check invoice to start.');
+        setText('startCheckText','Check invoice');
+      }
+      const saved=sessionStorage.getItem('ig.invoice');
+      choose.replaceChildren(...samples.map(sample=>new Option(sample.id+' · '+sample.title,sample.id)));
+      if(saved && !samples.some(sample=>sample.id===saved))choose.add(new Option(saved,saved));
+      choose.value=saved || '';
+      choose.prepend(new Option('Select an invoice',''));
+      choose.value=saved || '';
+      function addInvoiceOption(id){
+        if(!Array.from(choose.options).some(option=>option.value===id))choose.add(new Option(id,id));
+      }
+      function displaySelection(){
+        selectionChanged();
+        setText('invoiceFileTitle',choose.value || 'Choose a CSV or invoice');
+        setText('fileSizeBadge',selectedFile?selectedFile.name:samples.some(sample=>sample.id===choose.value)?'Sample invoice · INR':'Workspace · INR');
+        if(choose.value)sessionStorage.setItem('ig.invoice',choose.value);
+        else sessionStorage.removeItem('ig.invoice');
+      }
+      choose.addEventListener('change',()=>{
+        selectedFile=null;selectionReady=false;invoiceFileInput.value='';
+        displaySelection();
       });
+      displaySelection();
+      if(sessionStorage.getItem('ig.token')){
+        api('/invoices').then(rows=>{
+          for(const row of rows)addInvoiceOption(row.id);
+        }).catch(error=>notify(error.message,'amber'));
+      }
     })();
   

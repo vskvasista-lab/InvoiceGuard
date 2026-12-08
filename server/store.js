@@ -16,6 +16,7 @@ export function makeStore(url, key) {
   const owned = (table, owner, cols='*') => db.from(table).select(cols).eq('owner_id',owner);
   const fields = table => Object.keys(records[table].shape).join(',');
   return {
+    userById: id => result(db.from('users').select('id,email').eq('id',id).maybeSingle()),
     userByEmail: email => result(db.from('users').select('id,email,password_hash').eq('email',email).maybeSingle()),
     addUser: values => result(db.from('users').insert(values).select('id,email').single()),
     record: (owner,table,id) => result(owned(table,owner,fields(table)).eq('id',id).maybeSingle()),
