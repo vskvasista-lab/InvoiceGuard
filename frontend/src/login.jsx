@@ -17,7 +17,7 @@ function loadGoogle(){
   return sdk;
 }
 
-export default function Login({onSession,health}){
+export default function Login({onSession,health,healthError}){
   const location=useLocation(),navigate=useNavigate();
   const register=location.pathname==='/signup';
   const [error,setError]=useState(''),[busy,setBusy]=useState(false);
@@ -53,7 +53,7 @@ export default function Login({onSession,health}){
     <h1>{register?'Create an account':'Sign in'}</h1>
     <p>{register?'Create your private invoice review workspace.':'Reopen your investigations and review decisions.'}</p>
     <div className="google-control"><div ref={host}/>{!clientId && <button disabled className="google-placeholder">{register?'Sign up with Google':'Sign in with Google'}</button>}</div>
-    {!clientId && <small className="google-status">{health?'Google sign-in needs configuration. Email access is available below.':'Checking Google availability…'}</small>}
+    {!clientId && <small className="google-status">{healthError?'The sign-in service is unavailable. Retrying the connection…':health?'Google sign-in needs configuration. Email access is available below.':'Checking Google availability…'}</small>}
     <div className="auth-divider"><span>or use email</span></div>
     <form onSubmit={e=>{e.preventDefault();authenticate(register?'register':'login',Object.fromEntries(new FormData(e.currentTarget)));}}>
       <label htmlFor="email">Email address</label><input id="email" name="email" type="email" autoComplete="email" required maxLength={254}/>

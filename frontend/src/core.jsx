@@ -1,10 +1,15 @@
 import React,{useEffect,useState} from 'react';
 import {FileSearch,ScanLine,ShieldCheck} from 'lucide-react';
-export const apiBase=(import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000/api').replace(/\/$/,'');
+const configuredBase=import.meta.env.VITE_API_BASE_URL?.trim().replace(/\/+$/,'');
+const backend=configuredBase || (import.meta.env.DEV ? '/api' : 'http://localhost:4000/api');
+export const apiBase=backend.endsWith('/api') ? backend : backend+'/api';
 export async function api(path,options={}) {
   const token=sessionStorage.getItem('ig.token');
   const response=await fetch(apiBase+path,{...options,headers:{...(options.body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{}),...options.headers}});
-  const body=await response.json().catch(()=>({}));
+  if(!response.headers.get('content-type')?.includes('application/json')){
+    throw new Error('InvoiceGuard could not reach its API. Check that the backend is running and the frontend API URL points to it.');
+  }
+  const body=await response.json();
   if(!response.ok) {
     if(response.status===401 && token) window.dispatchEvent(new Event('ig:expired'));
     throw new Error(body.error || 'Request failed ('+response.status+').');
