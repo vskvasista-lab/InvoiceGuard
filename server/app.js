@@ -18,6 +18,14 @@ export function createApp({store,provider,secret,origins,googleClientId=null,tru
   const app=express();
   app.disable('x-powered-by');
   if (trustProxy) app.set('trust proxy',1);
+  // Earlier studio builds call the backend origin directly. Route those requests
+  // through the same authentication, rate limits and handlers as the current UI.
+  app.use((req,_res,next)=>{
+    if (/^\/(?:health|auth|invoices|uploads|samples|runs)(?:\/|$)/.test(req.path)) {
+      req.url='/api'+req.url;
+    }
+    next();
+  });
   app.use(helmet(),cors({origin:(origin,cb)=>cb(null,!origin || origins.includes(origin))}),express.json({limit:'160kb'}));
   app.use('/api',(_req,res,next)=>{res.set('Cache-Control','no-store');next();});
   app.get('/api/health',(_req,res)=>res.json({backend:'online',aiConfigured:!!provider,databaseConfigured:!!store,authConfigured:!!secret,googleClientId}));
