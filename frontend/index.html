@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <meta name="theme-color" content="#101622"/>
+  <link rel="icon" href="/favicon.svg"/>
+  <title>InvoiceGuard · Investigation workspace</title>
+</head>
+<body>
+  <section id="local-launch" hidden style="max-width:40rem;margin:12vh auto;padding:2rem;font:16px/1.6 system-ui;color:#182232">
+    <h1>Open InvoiceGuard</h1>
+    <p>The workspace runs through the local development server.</p>
+    <p><a href="http://localhost:5173/">Open the investigation workspace</a></p>
+    <p>If the server is stopped, run <code>npm run dev</code> from the InvoiceGuard project folder.</p>
+  </section>
+  <script>if (location.protocol === 'file:') document.getElementById('local-launch').hidden = false;</script>
+  <div id="root"></div>
+  <script type="module" src="/src/main.jsx"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "framework": null,
+  "installCommand": "npm ci",
+  "buildCommand": "npm run build",
+  "outputDirectory": "frontend/dist",
+  "rewrites": [
+    {
+      "source": "/((?!examples/|assets/|favicon.svg).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

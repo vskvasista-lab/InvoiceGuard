@@ -1,0 +1,11 @@
+**/.env
+**/.env.*
+**/node_modules
+server
+supabase
+tests
+test-results
+playwright-report
+.git
+**/*.log
+frontend/dist

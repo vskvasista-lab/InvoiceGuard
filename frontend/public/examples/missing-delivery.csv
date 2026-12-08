@@ -1,0 +1,2 @@
+record_id,invoice_no,supplier_id,po_id,item,quantity,unit_price_inr,currency,description
+INV-104,BILL-104,SUP-104,PO-104,Canvas rolls,20,800.00,INR,Synthetic sample

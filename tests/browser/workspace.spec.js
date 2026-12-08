@@ -1,0 +1,36 @@
+import {test,expect} from '@playwright/test';
+test('desktop · register, reconcile, inspect evidence, approve, reopen and escalate',async({page})=>{
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+new URL(r.url()).pathname);});
+  await page.goto('/');await expect(page.getByRole('heading',{name:'Investigation workspace'})).toBeVisible();
+  await page.screenshot({path:'test-results/workspace-desktop.png',fullPage:true});
+  await page.getByRole('button',{name:'Quantity mismatch'}).click();
+  await page.getByRole('button',{name:'Run investigation'}).click();
+  await page.getByRole('button',{name:'New to InvoiceGuard? Create an account'}).click();
+  await page.getByLabel('Email address').fill('browser-'+Date.now()+'@example.test');await page.getByLabel('Password').fill('fixture-password');
+  await page.getByRole('button',{name:'Create account',exact:true}).click();
+  await page.getByRole('button',{name:'Run investigation'}).click();
+  await expect(page.getByText('Awaiting review',{exact:true})).toBeVisible({timeout:30000});
+  await expect(page.locator('.amount')).toContainText('₹10,000');
+  await page.locator('.finding').getByText('delivery_records/GRN-102').click();
+  await expect(page.locator('.finding pre:visible')).toContainText('"quantity": 80');
+  await page.locator('.trace').filter({hasText:'calculate_line_variance'}).last().locator('summary').click();
+  await expect(page.locator('.trace pre:visible')).toContainText('1000000');
+  await page.getByLabel('Review note').fill('Checked the synthetic receipt.');await page.getByRole('button',{name:'Approve',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Approved'})).toBeVisible();
+  await page.locator('nav').getByText('History').click();await page.locator('.historyrow').first().click();
+  await expect(page.getByText('Checked the synthetic receipt.',{exact:false})).toBeVisible();
+  await page.locator('nav').getByText('Workspace').click();await page.getByRole('button',{name:'Missing delivery'}).click();await page.getByRole('button',{name:'Run investigation'}).click();
+  await expect(page.getByText('Needs clarification',{exact:true})).toBeVisible({timeout:30000});
+  await expect(page.getByRole('button',{name:'Approve',exact:true})).toHaveCount(0);expect(errors).toEqual([]);
+});
+test('mobile · navigation, CSV template and library controls fit the viewport',async({page})=>{
+  await page.setViewportSize({width:390,height:844});await page.goto('/');
+  await page.getByText('CSV template and limits').click();
+  const downloadPromise=page.waitForEvent('download');await page.getByRole('link',{name:'Download template'}).click();
+  expect((await downloadPromise).suggestedFilename()).toBe('template.csv');
+  await page.getByRole('button',{name:'Clean invoice'}).click();await expect(page.getByLabel('Invoice record')).toHaveValue('INV-101');
+  await page.screenshot({path:'test-results/workspace-mobile.png',fullPage:true});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+  await page.getByRole('button',{name:'Open navigation'}).click();await page.getByRole('link',{name:'How it works'}).click();
+  await expect(page.getByRole('heading',{name:'How it works'})).toBeVisible();
+});

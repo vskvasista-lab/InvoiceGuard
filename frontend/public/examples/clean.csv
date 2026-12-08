@@ -1,0 +1,2 @@
+record_id,invoice_no,supplier_id,po_id,item,quantity,unit_price_inr,currency,description
+INV-101,BILL-101,SUP-101,PO-101,Kraft cartons,50,120.00,INR,Synthetic sample

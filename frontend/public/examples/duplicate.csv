@@ -1,0 +1,2 @@
+record_id,invoice_no,supplier_id,po_id,item,quantity,unit_price_inr,currency,description
+INV-103,BILL-103,SUP-103,PO-103,Steel brackets,30,240.00,INR,Synthetic sample

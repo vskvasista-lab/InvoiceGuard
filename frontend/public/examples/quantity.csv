@@ -1,0 +1,2 @@
+record_id,invoice_no,supplier_id,po_id,item,quantity,unit_price_inr,currency,description
+INV-102,BILL-102,SUP-102,PO-102,Machine housings,100,500.00,INR,Synthetic sample

@@ -1,0 +1,2 @@
+record_id,invoice_no,supplier_id,po_id,item,quantity,unit_price_inr,currency,description
+MY-INVOICE-1,MY-BILL-1,SUP-102,PO-102,Machine housings,100,500.00,INR,One invoice line
