@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import { records, PublicError, Escalation } from './domain.js';
 
 async function result(query) {
@@ -10,8 +11,21 @@ async function result(query) {
   throw new PublicError(503, 'Database request failed. Check the connection and InvoiceGuard migration.');
 }
 export function makeStore(url, key) {
+  const resilientFetch = async (input, init={}) => {
+    for (let attempt=0; ; attempt++) {
+      try {
+        const signal = init.signal
+          ? AbortSignal.any([init.signal, AbortSignal.timeout(12000)])
+          : AbortSignal.timeout(12000);
+        return await fetch(input, {...init, signal});
+      } catch (error) {
+        if (attempt >= 2 || init.signal?.aborted) throw error;
+        await delay(250 * (attempt + 1));
+      }
+    }
+  };
   const db = createClient(url, key, {auth:{persistSession:false, autoRefreshToken:false},
-    global:{fetch:(input, init={}) => fetch(input, {...init, signal: init.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(8000)]) : AbortSignal.timeout(8000)})}});
+    global:{fetch:resilientFetch}});
   const worker = randomUUID();
   const owned = (table, owner, cols='*') => db.from(table).select(cols).eq('owner_id',owner);
   const fields = table => Object.keys(records[table].shape).join(',');
