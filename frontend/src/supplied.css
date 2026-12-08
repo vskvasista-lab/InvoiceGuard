@@ -356,11 +356,23 @@
     .record-bar-fill {
       position: relative;
       overflow: hidden;
+      transform-origin: left center;
       transition: width 0.85s cubic-bezier(0.22, 1, 0.36, 1), filter 0.3s ease;
     }
 
     .records-hover-card:hover .record-bar-fill {
       filter: brightness(1.12);
+    }
+
+    @keyframes quantityBarGrow {
+      from { transform: scaleX(0); }
+      to { transform: scaleX(1); }
+    }
+
+    @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+      .quantity-chart:hover .record-bar-fill {
+        animation: quantityBarGrow 800ms ease-out;
+      }
     }
 
     .records-hover-card:hover .record-bar-fill::after {
