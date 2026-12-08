@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 test('desktop · register, reconcile, inspect evidence, approve, reopen and escalate',async({page})=>{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+new URL(r.url()).pathname);});
-  await page.goto('/');await expect(page.getByRole('heading',{name:'Investigation workspace'})).toBeVisible();
+  await page.goto('/');await expect(page.getByRole('heading',{name:'Reconcile invoices with precision.'})).toBeVisible();
   await page.screenshot({path:'test-results/workspace-desktop.png',fullPage:true});
   await page.getByRole('button',{name:'Quantity mismatch'}).click();
   await page.getByRole('button',{name:'Run investigation'}).click();

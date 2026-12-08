@@ -44,9 +44,9 @@ export const human=s=>({awaiting_review:'Awaiting review',needs_clarification:'N
 export function Tag({children,tone=''}){return <span className={'tag '+tone}><i/>{children}</span>}
 export function Notice({message}){return message?<div className="notice" role="alert">{message}</div>:null;}
 export function Pipeline({run}) {
-  return <section className="pipeline"><div className="sectionline"><h2>Agent workflow</h2><span className="mono">LANGGRAPH</span></div><div className="agent-grid">{agents.map(({key,name,icon:Icon,detail,tone})=>{
+  return <section className="pipeline"><div className="sectionline"><div className="heading-icon"><span className="step-badge">2</span><h2>See your checks</h2></div><span className="mono">LANGGRAPH</span></div><div className="agent-grid">{agents.map(({key,name,icon:Icon,detail,tone})=>{
     const last=run?.events?.filter(e=>e.agent===key).at(-1);
     const status=last?.type==='handoff'?'Complete':last?.type==='stopped'?'Stopped':last && run.status==='running'?'Working':last?'Stopped':'Standby';
-    return <article className={'agent '+tone} key={key}><div className="agent-head"><span className={'iconbox '+tone}><Icon size={20}/></span><Tag tone={status==='Working'||status==='Complete'?'live':''}>{status}</Tag></div><h3>{name}</h3><p>{last?.type==='handoff'?last.payload.message:detail}</p></article>
+    return <article className={'agent '+tone} data-stage={status} key={key}><div className="agent-head"><span className={'iconbox '+tone}><Icon size={20}/></span><Tag tone={status==='Working'||status==='Complete'?'live':''}>{status}</Tag></div><h3>{name}</h3><p>{last?.type==='handoff'?last.payload.message:detail}</p></article>
   })}</div></section>;
 }
